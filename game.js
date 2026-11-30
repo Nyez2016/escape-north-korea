@@ -448,6 +448,34 @@
       g.fillStyle = '#f5b849'; g.fillRect(23, 23, 18, 14);
     });
 
+    // 8: Military Sandbagged Trench Revetment Wall with Timber Stakes & Razor Wire!
+    WALL_TEX[8] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      // Muddy earthen trench base
+      g.fillStyle = '#3b2e22'; g.fillRect(0, 0, w, h);
+      // Stacked burlap sandbag rows
+      for (let row = 0; row < 5; row++) {
+        const y = 14 + row * 10;
+        const off = (row % 2) * 10;
+        for (let x = -10 + off; x < w; x += 21) {
+          g.fillStyle = row % 2 === 0 ? '#786850' : '#6b5c46';
+          g.fillRect(x, y, 19, 8.5);
+          g.fillStyle = '#918065'; g.fillRect(x + 2, y + 1, 14, 2);
+          g.strokeStyle = '#261e16'; g.lineWidth = 1.2; g.strokeRect(x, y, 19, 8.5);
+        }
+      }
+      // Vertical timber revetment posts
+      g.fillStyle = '#47311e';
+      g.fillRect(6, 12, 5, h - 12);
+      g.fillRect(w - 11, 12, 5, h - 12);
+      // Coiled steel razor wire along top parapet
+      g.strokeStyle = '#a8b8c9'; g.lineWidth = 1.4;
+      for (let x = 4; x < w; x += 12) {
+        g.beginPath(); g.arc(x + 4, 8, 6, 0, Math.PI * 2); g.stroke();
+      }
+      // Dark wet mud splash at bottom
+      g.fillStyle = 'rgba(20, 14, 10, 0.55)'; g.fillRect(0, h - 10, w, 10);
+    });
+
     // 9: Safe Shelter Wall
     WALL_TEX[9] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
       g.fillStyle = '#3b4a5e'; g.fillRect(0, 0, w, h);
@@ -1136,30 +1164,35 @@
     const isSniper = kind === 'sniper';
     const isDog = kind === 'dog';
     const isSnitch = kind === 'snitch';
+    const ds = getDifficultyScale();
+    const hpMult = Math.min(1.85, 0.85 + ds * 0.25);
+    const spdMult = Math.min(1.40, 0.90 + ds * 0.14);
     // Guards ALWAYS roll a randomized weapon from their tier pool every single run!
     const rolledWeapon = pickRandomGuardWeapon(kind);
+    const baseHp = isHeavy ? 135 : isOfficer ? 100 : isSniper ? 85 : isDog ? 52 : isSnitch ? 48 : 75;
+    const scaledHp = Math.round(baseHp * hpMult);
     return {
       x, y, r: isDog ? 0.28 : 0.34,
       kind,
       carryWeapon: rolledWeapon,
-      hp: isHeavy ? 130 : isOfficer ? 95 : isSniper ? 80 : isDog ? 48 : isSnitch ? 45 : 70,
-      maxHp: isHeavy ? 130 : isOfficer ? 95 : isSniper ? 80 : isDog ? 48 : isSnitch ? 45 : 70,
-      speed: isDog ? 2.15 : isSnitch ? 1.5 : isHeavy ? 1.35 : 1.65,
-      chaseSpeed: isDog ? 3.55 : isHeavy ? 2.1 : 2.5,
+      hp: scaledHp,
+      maxHp: scaledHp,
+      speed: (isDog ? 2.25 : isSnitch ? 1.55 : isHeavy ? 1.4 : 1.72) * spdMult,
+      chaseSpeed: (isDog ? 3.75 : isHeavy ? 2.25 : 2.68) * spdMult,
       angle: Math.PI / 2,
       waypoints,
       wpIdx: 0,
       state: 'patrol',
       alertTimer: 0,
-      fireCd: rand(0.6, 1.3),
+      fireCd: rand(0.45, 1.05) / Math.min(1.5, ds),
       aimTimer: 0,
       muzzleTimer: 0,
       hitFlash: 0,
       targetX: x,
       targetY: y,
-      visionRange: opts.visionRange || (isSniper ? 16.5 : isHeavy ? 10.5 : isDog ? 9.5 : 8.5),
-      visionFov: opts.visionFov || (isDog ? 0.95 : 0.65),
-      bribeCost: opts.bribeCost || (isOfficer ? 75 : isSnitch ? 30 : 0),
+      visionRange: (opts.visionRange || (isSniper ? 17.5 : isHeavy ? 11.2 : isDog ? 10.2 : 9.2)) * Math.min(1.3, 0.92 + ds * 0.12),
+      visionFov: opts.visionFov || (isDog ? 1.05 : 0.72),
+      bribeCost: opts.bribeCost || (isOfficer ? 85 : isSnitch ? 35 : 0),
       stationaryRiverGuard: opts.stationaryRiverGuard || false,
     };
   }
@@ -1244,6 +1277,13 @@
         paintRect(floorGrid, 21, 12, 24, 14, 2);
         paintRect(floorGrid, 3, 6, 6, 7, 2);
         paintRect(floorGrid, 21, 6, 24, 7, 2);
+        // Perimeter Guard Trenches (duckboard mud floor 10 + sandbag breastworks wall 8!)
+        paintRect(floorGrid, 4, 4, 23, 4, 10);
+        paintRect(floorGrid, 9, 10, 18, 10, 10);
+        paintRect(floorGrid, 9, 17, 18, 17, 10);
+        parsedW.grid[4][10] = 8; parsedW.grid[4][17] = 8;
+        parsedW.grid[9][11] = 8; parsedW.grid[9][16] = 8;
+        parsedW.grid[16][11] = 8; parsedW.grid[16][16] = 8;
 
         return {
           ...parsedW,
@@ -1301,15 +1341,28 @@
             { x: 4.2, y: 6.5, allyType: 'medic', name: 'Soo-Jin', rescued: false },
             { x: 14.0, y: 10.2, allyType: 'fighter', name: 'Tae-Ho', rescued: false },
           ],
+          watchtowers: [
+            { x: 8.5, y: 4.5, baseAngle: Math.PI * 0.42, sweepArc: 0.9, sweepSpeed: 0.65, phase: 0, range: 11.5 },
+            { x: 19.5, y: 4.5, baseAngle: Math.PI * 0.58, sweepArc: 0.9, sweepSpeed: 0.72, phase: 2.1, range: 11.5 },
+            { x: 8.5, y: 18.2, baseAngle: Math.PI * 0.15, sweepArc: 0.85, sweepSpeed: 0.62, phase: 1.2, range: 10.5 },
+            { x: 19.5, y: 18.2, baseAngle: Math.PI * 0.85, sweepArc: 0.85, sweepSpeed: 0.68, phase: 3.4, range: 10.5 },
+          ],
           enemies: [
             makeEnemy(12.0, 20.5, 'patrol', [{ x: 9.0, y: 20.5 }, { x: 18.5, y: 20.5 }]),
-            makeEnemy(15.5, 17.5, 'snitch', [{ x: 11.0, y: 17.5 }, { x: 17.0, y: 17.5 }], { bribeCost: 30 }),
+            makeEnemy(16.5, 22.8, 'patrol', [{ x: 9.5, y: 22.8 }, { x: 18.5, y: 22.8 }]),
+            makeEnemy(15.5, 17.5, 'snitch', [{ x: 11.0, y: 17.5 }, { x: 17.0, y: 17.5 }], { bribeCost: 35 }),
+            makeEnemy(11.5, 17.5, 'dog', [{ x: 9.5, y: 17.5 }, { x: 16.5, y: 17.5 }]),
             makeEnemy(14.0, 15.0, 'patrol', [{ x: 10.0, y: 15.0 }, { x: 18.0, y: 15.0 }]),
-            makeEnemy(14.0, 10.5, 'officer', [{ x: 10.0, y: 10.5 }, { x: 18.0, y: 10.5 }], { bribeCost: 70 }),
+            makeEnemy(8.5, 13.5, 'patrol', [{ x: 8.5, y: 10.5 }, { x: 8.5, y: 16.5 }]),
+            makeEnemy(19.5, 13.5, 'heavy', [{ x: 19.5, y: 10.5 }, { x: 19.5, y: 16.5 }]),
+            makeEnemy(14.0, 10.5, 'officer', [{ x: 10.0, y: 10.5 }, { x: 18.0, y: 10.5 }], { bribeCost: 80 }),
             makeEnemy(12.5, 8.2, 'dog', [{ x: 10.5, y: 8.2 }, { x: 17.5, y: 8.2 }]),
-            makeEnemy(10.5, 4.5, 'patrol', [{ x: 5.5, y: 4.5 }, { x: 13.5, y: 4.5 }]),
-            makeEnemy(18.5, 4.5, 'heavy', [{ x: 14.5, y: 4.5 }, { x: 22.5, y: 4.5 }]),
-            makeEnemy(14.0, 2.2, 'sniper', [{ x: 10.5, y: 2.2 }, { x: 17.5, y: 2.2 }]),
+            makeEnemy(16.0, 7.5, 'snitch', [{ x: 12.0, y: 7.5 }, { x: 18.0, y: 7.5 }], { bribeCost: 35 }),
+            makeEnemy(6.5, 4.5, 'patrol', [{ x: 3.5, y: 4.5 }, { x: 9.5, y: 4.5 }]),
+            makeEnemy(14.0, 4.5, 'officer', [{ x: 11.5, y: 4.5 }, { x: 16.5, y: 4.5 }], { bribeCost: 90 }),
+            makeEnemy(21.5, 4.5, 'heavy', [{ x: 18.5, y: 4.5 }, { x: 24.5, y: 4.5 }]),
+            makeEnemy(10.5, 2.2, 'sniper', [{ x: 7.5, y: 2.2 }, { x: 13.5, y: 2.2 }]),
+            makeEnemy(17.5, 2.2, 'sniper', [{ x: 14.5, y: 2.2 }, { x: 20.5, y: 2.2 }]),
           ],
           gateOpen: false,
         };
@@ -1658,9 +1711,16 @@
         paintRect(floorGrid, 17, 14, 22, 16, 9);
         paintRect(floorGrid, 9, 10, 14, 13, 9);
         paintRect(floorGrid, 1, 9, 22, 9, 9);
-        // Enterable Bamboo Stilt Huts (floorGrid = 2 indoors)
+        // Enterable Bamboo Stilt Huts (floorGrid = 2 indoors) + Laos Border Sandbag Trenches!
         paintRect(floorGrid, 4, 11, 5, 12, 2);
         paintRect(floorGrid, 18, 11, 19, 12, 2);
+        paintRect(floorGrid, 2, 14, 21, 14, 10);
+        paintRect(floorGrid, 3, 9, 20, 9, 10);
+        paintRect(floorGrid, 3, 3, 20, 3, 10);
+        parsedW.grid[15][4] = 8; parsedW.grid[15][5] = 8;
+        parsedW.grid[15][18] = 8; parsedW.grid[15][19] = 8;
+        parsedW.grid[10][9] = 8; parsedW.grid[10][14] = 8;
+        parsedW.grid[4][8] = 8; parsedW.grid[4][15] = 8;
 
         return {
           ...parsedW,
@@ -1716,14 +1776,25 @@
           hostages: [
             { x: 4.5, y: 19.5, allyType: 'scout', name: 'Ji-Yeon', rescued: false },
           ],
+          watchtowers: [
+            { x: 3.2, y: 4.2, baseAngle: Math.PI * 0.45, sweepArc: 0.95, sweepSpeed: 0.85, phase: 0.4, range: 13.0, tropical: true },
+            { x: 20.8, y: 4.2, baseAngle: Math.PI * 0.55, sweepArc: 0.95, sweepSpeed: 0.92, phase: 2.2, range: 13.0, tropical: true },
+            { x: 12.0, y: 13.2, baseAngle: Math.PI * 0.5, sweepArc: 1.2, sweepSpeed: 0.88, phase: 1.1, range: 12.0, tropical: true },
+          ],
           enemies: [
-            makeEnemy(7.5, 14.2, 'patrol', [{ x: 4.5, y: 14.2 }, { x: 11.5, y: 14.2 }]),
+            makeEnemy(6.5, 16.5, 'patrol', [{ x: 3.5, y: 16.5 }, { x: 10.5, y: 16.5 }]),
+            makeEnemy(17.5, 16.5, 'patrol', [{ x: 13.5, y: 16.5 }, { x: 20.5, y: 16.5 }]),
+            makeEnemy(7.5, 14.2, 'heavy', [{ x: 4.5, y: 14.2 }, { x: 11.5, y: 14.2 }]),
             makeEnemy(16.5, 14.2, 'patrol', [{ x: 12.5, y: 14.2 }, { x: 19.5, y: 14.2 }]),
-            makeEnemy(12.0, 14.4, 'dog', [{ x: 8.5, y: 14.4 }, { x: 15.5, y: 14.4 }]),
+            makeEnemy(10.0, 14.4, 'dog', [{ x: 6.5, y: 14.4 }, { x: 13.5, y: 14.4 }]),
+            makeEnemy(15.5, 14.4, 'dog', [{ x: 12.5, y: 14.4 }, { x: 18.5, y: 14.4 }]),
             makeEnemy(6.0, 9.5, 'heavy', [{ x: 3.5, y: 9.5 }, { x: 10.5, y: 9.5 }]),
-            makeEnemy(17.5, 9.5, 'patrol', [{ x: 13.5, y: 9.5 }, { x: 20.5, y: 9.5 }]),
-            makeEnemy(12.0, 4.2, 'sniper', [{ x: 9.5, y: 4.2 }, { x: 14.5, y: 4.2 }], { visionRange: 13.5 }),
-            makeEnemy(12.0, 3.0, 'officer', [{ x: 9.5, y: 3.0 }, { x: 14.5, y: 3.0 }], { bribeCost: 85 }),
+            makeEnemy(17.5, 9.5, 'heavy', [{ x: 13.5, y: 9.5 }, { x: 20.5, y: 9.5 }]),
+            makeEnemy(12.0, 9.5, 'officer', [{ x: 9.5, y: 9.5 }, { x: 14.5, y: 9.5 }], { bribeCost: 110 }),
+            makeEnemy(6.5, 4.2, 'sniper', [{ x: 4.5, y: 4.2 }, { x: 7.5, y: 4.2 }], { visionRange: 14.5 }),
+            makeEnemy(12.0, 4.2, 'sniper', [{ x: 9.5, y: 4.2 }, { x: 14.5, y: 4.2 }], { visionRange: 15.0 }),
+            makeEnemy(17.5, 4.2, 'sniper', [{ x: 16.5, y: 4.2 }, { x: 19.5, y: 4.2 }], { visionRange: 14.5 }),
+            makeEnemy(12.0, 2.5, 'officer', [{ x: 9.5, y: 2.5 }, { x: 14.5, y: 2.5 }], { bribeCost: 120 }),
           ],
           gateOpen: true,
         };
@@ -1765,8 +1836,13 @@
         // Central Mid-River Island (sandbar + enterable fisherman's hut!)
         paintRect(floorGrid, 9, 8, 14, 12, 7);
         paintRect(floorGrid, 11, 9, 12, 10, 2); // Indoor floor inside island hut!
-        // Tall grass reeds along south & north shores
+        // Tall grass reeds along south & north shores + Shoreline Defensive Sandbag Trenches!
         paintRect(floorGrid, 1, 15, 22, 15, 9);
+        paintRect(floorGrid, 2, 17, 21, 17, 10);
+        paintRect(floorGrid, 2, 4, 21, 4, 10);
+        parsedW.grid[16][6] = 8; parsedW.grid[16][7] = 8;
+        parsedW.grid[16][16] = 8; parsedW.grid[16][17] = 8;
+        parsedW.grid[5][7] = 8; parsedW.grid[5][16] = 8;
 
         return {
           ...parsedW,
@@ -1818,11 +1894,24 @@
           hostages: [
             { x: 3.5, y: 18.5, allyType: 'fighter', name: 'Tae-Ho', rescued: false },
           ],
+          watchtowers: [
+            { x: 3.2, y: 4.2, baseAngle: Math.PI * 0.45, sweepArc: 0.95, sweepSpeed: 0.82, phase: 0.2, range: 14.0 },
+            { x: 20.8, y: 4.2, baseAngle: Math.PI * 0.55, sweepArc: 0.95, sweepSpeed: 0.88, phase: 2.3, range: 14.0 },
+            { x: 3.2, y: 17.0, baseAngle: -Math.PI * 0.35, sweepArc: 0.9, sweepSpeed: 0.78, phase: 1.5, range: 12.0 },
+            { x: 20.8, y: 17.0, baseAngle: -Math.PI * 0.65, sweepArc: 0.9, sweepSpeed: 0.84, phase: 3.1, range: 12.0 },
+          ],
           enemies: [
-            makeEnemy(6.0, 4.4, 'patrol', [{ x: 4.0, y: 4.4 }, { x: 8.5, y: 4.4 }], { visionRange: 14.5, visionFov: 1.3, stationaryRiverGuard: true, carryWeapon: 4 }),
-            makeEnemy(12.0, 4.2, 'sniper', [{ x: 9.8, y: 4.2 }, { x: 14.2, y: 4.2 }], { visionRange: 16.5, visionFov: 1.35, stationaryRiverGuard: true, carryWeapon: 6 }), // Watchtower Sniper!
-            makeEnemy(18.5, 4.4, 'patrol', [{ x: 15.5, y: 4.4 }, { x: 20.5, y: 4.4 }], { visionRange: 14.5, visionFov: 1.3, stationaryRiverGuard: true, carryWeapon: 4 }),
-            makeEnemy(12.0, 2.2, 'officer', [{ x: 9.5, y: 2.2 }, { x: 14.5, y: 2.2 }], { bribeCost: 110, visionRange: 11, carryWeapon: 2 }),
+            makeEnemy(6.0, 4.4, 'heavy', [{ x: 4.5, y: 4.4 }, { x: 8.5, y: 4.4 }], { visionRange: 15.5, visionFov: 1.35, stationaryRiverGuard: true, carryWeapon: 8 }),
+            makeEnemy(10.0, 4.2, 'patrol', [{ x: 8.5, y: 4.2 }, { x: 11.5, y: 4.2 }], { visionRange: 15.0, visionFov: 1.35, stationaryRiverGuard: true, carryWeapon: 6 }),
+            makeEnemy(12.0, 4.2, 'sniper', [{ x: 9.8, y: 4.2 }, { x: 14.2, y: 4.2 }], { visionRange: 17.5, visionFov: 1.4, stationaryRiverGuard: true, carryWeapon: 9 }),
+            makeEnemy(15.5, 4.2, 'heavy', [{ x: 13.5, y: 4.2 }, { x: 17.5, y: 4.2 }], { visionRange: 15.5, visionFov: 1.35, stationaryRiverGuard: true, carryWeapon: 8 }),
+            makeEnemy(18.5, 4.4, 'sniper', [{ x: 17.0, y: 4.4 }, { x: 19.5, y: 4.4 }], { visionRange: 17.0, visionFov: 1.35, stationaryRiverGuard: true, carryWeapon: 9 }),
+            makeEnemy(9.5, 11.5, 'heavy', [{ x: 9.5, y: 9.5 }, { x: 9.5, y: 11.8 }], { visionRange: 12.0, visionFov: 1.2 }),
+            makeEnemy(14.2, 11.5, 'dog', [{ x: 14.0, y: 9.2 }, { x: 14.2, y: 11.8 }]),
+            makeEnemy(8.5, 17.2, 'patrol', [{ x: 5.5, y: 17.2 }, { x: 11.5, y: 17.2 }]),
+            makeEnemy(16.5, 17.2, 'patrol', [{ x: 13.0, y: 17.2 }, { x: 19.0, y: 17.2 }]),
+            makeEnemy(9.0, 2.2, 'patrol', [{ x: 6.5, y: 2.2 }, { x: 11.0, y: 2.2 }], { visionRange: 11 }),
+            makeEnemy(12.0, 2.2, 'officer', [{ x: 9.5, y: 2.2 }, { x: 14.5, y: 2.2 }], { bribeCost: 125, visionRange: 12 }),
           ],
           gateOpen: true,
         };
@@ -1864,11 +1953,15 @@
             if (y >= 5 && y <= 15) floorGrid[y][x] = 6;
           }
         }
-        // Drifting stepping ice floes across the gorge!
+        // Drifting stepping ice floes across the gorge + Shoreline Sandbag Trenches!
         paintRect(floorGrid, 7, 11, 9, 12, 7);
         paintRect(floorGrid, 13, 8, 15, 9, 7);
         paintRect(floorGrid, 10, 6, 12, 7, 7);
         paintRect(floorGrid, 1, 16, 22, 16, 9);
+        paintRect(floorGrid, 2, 18, 21, 18, 10);
+        paintRect(floorGrid, 2, 4, 21, 4, 10);
+        parsedW.grid[17][9] = 8; parsedW.grid[17][14] = 8;
+        parsedW.grid[3][8] = 8; parsedW.grid[3][15] = 8;
 
         return {
           ...parsedW,
@@ -1916,35 +2009,46 @@
           hostages: [
             { x: 3.5, y: 19.0, allyType: 'fighter', name: 'Dong-Hyun', rescued: false },
           ],
+          watchtowers: [
+            { x: 3.2, y: 4.2, baseAngle: Math.PI * 0.44, sweepArc: 0.95, sweepSpeed: 0.78, phase: 0.5, range: 13.5 },
+            { x: 12.0, y: 3.2, baseAngle: Math.PI * 0.50, sweepArc: 1.05, sweepSpeed: 0.82, phase: 1.9, range: 14.5 },
+            { x: 20.8, y: 4.2, baseAngle: Math.PI * 0.56, sweepArc: 0.95, sweepSpeed: 0.80, phase: 3.2, range: 13.5 },
+          ],
           enemies: [
-            makeEnemy(6.5, 4.2, 'patrol', [{ x: 4.5, y: 4.2 }, { x: 9.0, y: 4.2 }], { visionRange: 14, visionFov: 1.3, stationaryRiverGuard: true, carryWeapon: 3 }),
-            makeEnemy(12.0, 4.0, 'heavy', [{ x: 9.5, y: 4.0 }, { x: 14.5, y: 4.0 }], { visionRange: 14.5, visionFov: 1.3, stationaryRiverGuard: true, carryWeapon: 5 }),
-            makeEnemy(17.5, 4.2, 'sniper', [{ x: 15.0, y: 4.2 }, { x: 19.5, y: 4.2 }], { visionRange: 16.5, visionFov: 1.35, stationaryRiverGuard: true, carryWeapon: 6 }),
-            makeEnemy(12.0, 1.9, 'officer', [{ x: 9.5, y: 1.9 }, { x: 14.5, y: 1.9 }], { bribeCost: 110, visionRange: 10, carryWeapon: 4 }),
+            makeEnemy(6.5, 4.2, 'patrol', [{ x: 4.5, y: 4.2 }, { x: 9.0, y: 4.2 }], { visionRange: 15, visionFov: 1.35, stationaryRiverGuard: true }),
+            makeEnemy(9.5, 4.0, 'heavy', [{ x: 7.5, y: 4.0 }, { x: 11.5, y: 4.0 }], { visionRange: 15.5, visionFov: 1.35, stationaryRiverGuard: true }),
+            makeEnemy(12.0, 4.0, 'sniper', [{ x: 10.0, y: 4.0 }, { x: 14.5, y: 4.0 }], { visionRange: 17.5, visionFov: 1.4, stationaryRiverGuard: true }),
+            makeEnemy(15.5, 4.2, 'heavy', [{ x: 13.5, y: 4.2 }, { x: 17.5, y: 4.2 }], { visionRange: 15.5, visionFov: 1.35, stationaryRiverGuard: true }),
+            makeEnemy(18.5, 4.2, 'sniper', [{ x: 16.5, y: 4.2 }, { x: 19.5, y: 4.2 }], { visionRange: 17.0, visionFov: 1.35, stationaryRiverGuard: true }),
+            makeEnemy(7.5, 18.2, 'patrol', [{ x: 4.5, y: 18.2 }, { x: 10.5, y: 18.2 }]),
+            makeEnemy(15.5, 18.2, 'patrol', [{ x: 12.5, y: 18.2 }, { x: 18.5, y: 18.2 }]),
+            makeEnemy(12.0, 16.5, 'dog', [{ x: 8.5, y: 16.5 }, { x: 15.5, y: 16.5 }]),
+            makeEnemy(9.5, 1.9, 'patrol', [{ x: 6.5, y: 1.9 }, { x: 11.5, y: 1.9 }], { visionRange: 11 }),
+            makeEnemy(12.0, 1.9, 'officer', [{ x: 9.5, y: 1.9 }, { x: 14.5, y: 1.9 }], { bribeCost: 115, visionRange: 11 }),
           ],
           gateOpen: true,
         };
       } else {
-        // MAP 2C: THE DMZ (38TH PARALLEL) — ZIGZAG CONCRETE TRENCHES, ENTERABLE PILLBOXES, TALL GRASS & LANDMINES!
+        // MAP 2C: THE DMZ (38TH PARALLEL) — DEEP ZIGZAG SANDBAG TRENCHES, ENTERABLE PILLBOXES, 16 LANDMINES & 4 WATCHTOWERS!
         const wallRows = [
           '222222222255552222222222',
           '2......................2',
-          '2..222............222..2',
+          '2..888............888..2',
           '2......................2',
           '2......................2',
-          '2......2222..2222......2',
+          '2....88888....88888....2',
           '2......................2',
-          '2..222............222..2',
+          '2..222....8888....222..2',
           '2..2..............2....2',
-          '2..2.2....2222....2.2..2',
+          '2..2.2....8888....2.2..2',
           '2..222............222..2',
+          '2......888....888......2',
           '2......................2',
-          '2.......22....22.......2',
+          '2..8888..........8888..2',
           '2......................2',
-          '2..2222..........2222..2',
+          '2......8888..8888......2',
           '2......................2',
-          '2.........2222.........2',
-          '2......................2',
+          '2..888............888..2',
           '2......................2',
           '2......................2',
           '2......................2',
@@ -1954,8 +2058,14 @@
         ];
         const parsedW = parseGrid(wallRows);
         const floorGrid = Array.from({ length: 24 }, () => Array(24).fill(0));
-        paintRect(floorGrid, 1, 1, 22, 4, 8);  // 38th Parallel Freedom Zone
-        paintRect(floorGrid, 1, 5, 22, 15, 9); // Dense overgrown Tall Grass No-Man's-Land!
+        paintRect(floorGrid, 1, 1, 22, 4, 8);   // 38th Parallel Freedom Zone
+        paintRect(floorGrid, 1, 5, 22, 16, 9);  // Dense Tall Grass No-Man's-Land
+        // Multi-layer Zigzag Duckboard Military Trenches (floorGrid = 10)!
+        paintRect(floorGrid, 2, 16, 21, 16, 10);
+        paintRect(floorGrid, 2, 14, 21, 14, 10);
+        paintRect(floorGrid, 2, 12, 21, 12, 10);
+        paintRect(floorGrid, 6, 6, 17, 6, 10);
+        paintRect(floorGrid, 11, 6, 12, 16, 10); // Central communication trench!
         // Enterable concrete pillboxes at West (x=3..5, y=7..10) & East (x=18..20, y=7..10)
         paintRect(floorGrid, 4, 8, 4, 9, 2);
         paintRect(floorGrid, 19, 8, 19, 9, 2);
@@ -1987,10 +2097,18 @@
             { x: 4.5, y: 6.2 }, { x: 12.0, y: 6.2 }, { x: 19.5, y: 6.2 }
           ],
           mines: [
-            { x: 7.5, y: 14.5, exploded: false }, { x: 16.5, y: 14.5, exploded: false },
-            { x: 5.5, y: 11.5, exploded: false }, { x: 12.0, y: 11.2, exploded: false }, { x: 18.5, y: 11.5, exploded: false },
+            { x: 6.5, y: 16.5, exploded: false }, { x: 17.5, y: 16.5, exploded: false },
+            { x: 7.5, y: 14.5, exploded: false }, { x: 12.0, y: 14.5, exploded: false }, { x: 16.5, y: 14.5, exploded: false },
+            { x: 4.5, y: 12.5, exploded: false }, { x: 9.5, y: 12.5, exploded: false }, { x: 14.5, y: 12.5, exploded: false }, { x: 19.5, y: 12.5, exploded: false },
+            { x: 8.5, y: 10.5, exploded: false }, { x: 15.5, y: 10.5, exploded: false },
             { x: 8.5, y: 8.2, exploded: false }, { x: 15.5, y: 8.2, exploded: false },
-            { x: 6.5, y: 6.2, exploded: false }, { x: 17.5, y: 6.2, exploded: false }
+            { x: 6.5, y: 6.2, exploded: false }, { x: 12.0, y: 6.2, exploded: false }, { x: 17.5, y: 6.2, exploded: false },
+          ],
+          watchtowers: [
+            { x: 3.2, y: 4.2, baseAngle: Math.PI * 0.44, sweepArc: 0.95, sweepSpeed: 0.80, phase: 0, range: 13.5 },
+            { x: 20.8, y: 4.2, baseAngle: Math.PI * 0.56, sweepArc: 0.95, sweepSpeed: 0.86, phase: 2.1, range: 13.5 },
+            { x: 7.5, y: 13.5, baseAngle: Math.PI * 0.48, sweepArc: 1.0, sweepSpeed: 0.76, phase: 1.0, range: 11.5 },
+            { x: 16.5, y: 13.5, baseAngle: Math.PI * 0.52, sweepArc: 1.0, sweepSpeed: 0.82, phase: 3.0, range: 11.5 },
           ],
           hideSpots: [
             { x: 4.5, y: 8.8, r: 1.2, name: 'West Pillbox (Indoors)' },
@@ -2017,12 +2135,18 @@
             { x: 3.5, y: 18.5, allyType: 'sapper', name: 'Ji-Hoon', rescued: false },
           ],
           enemies: [
-            makeEnemy(5.5, 4.2, 'heavy', [{ x: 3.5, y: 4.2 }, { x: 8.0, y: 4.2 }], { visionRange: 14, visionFov: 1.3, stationaryRiverGuard: true, carryWeapon: 5 }),
-            makeEnemy(12.0, 4.0, 'sniper', [{ x: 9.8, y: 4.0 }, { x: 14.2, y: 4.0 }], { visionRange: 16.5, visionFov: 1.35, stationaryRiverGuard: true, carryWeapon: 6 }),
-            makeEnemy(18.5, 4.2, 'patrol', [{ x: 16.0, y: 4.2 }, { x: 20.5, y: 4.2 }], { visionRange: 14, visionFov: 1.3, stationaryRiverGuard: true, carryWeapon: 4 }),
-            makeEnemy(12.0, 10.8, 'patrol', [{ x: 7.5, y: 10.8 }, { x: 16.5, y: 10.8 }], { visionRange: 10, visionFov: 1.0, carryWeapon: 3 }),
-            makeEnemy(14.5, 13.0, 'dog', [{ x: 8.5, y: 13.0 }, { x: 15.5, y: 13.0 }]),
-            makeEnemy(12.0, 2.0, 'officer', [{ x: 9.5, y: 2.0 }, { x: 14.5, y: 2.0 }], { bribeCost: 120, visionRange: 11, carryWeapon: 2 }),
+            makeEnemy(5.5, 4.2, 'heavy', [{ x: 4.2, y: 4.2 }, { x: 8.0, y: 4.2 }], { visionRange: 15, visionFov: 1.35, stationaryRiverGuard: true }),
+            makeEnemy(9.5, 4.0, 'sniper', [{ x: 7.5, y: 4.0 }, { x: 11.2, y: 4.0 }], { visionRange: 17.5, visionFov: 1.4, stationaryRiverGuard: true }),
+            makeEnemy(14.5, 4.0, 'sniper', [{ x: 12.8, y: 4.0 }, { x: 16.5, y: 4.0 }], { visionRange: 17.5, visionFov: 1.4, stationaryRiverGuard: true }),
+            makeEnemy(18.5, 4.2, 'heavy', [{ x: 16.5, y: 4.2 }, { x: 19.5, y: 4.2 }], { visionRange: 15, visionFov: 1.35, stationaryRiverGuard: true }),
+            makeEnemy(12.0, 6.2, 'patrol', [{ x: 7.5, y: 6.2 }, { x: 16.5, y: 6.2 }], { visionRange: 11.5, visionFov: 1.1 }),
+            makeEnemy(12.0, 8.2, 'heavy', [{ x: 7.5, y: 8.2 }, { x: 16.5, y: 8.2 }], { visionRange: 11.5, visionFov: 1.1 }),
+            makeEnemy(12.0, 10.5, 'patrol', [{ x: 7.5, y: 10.5 }, { x: 16.5, y: 10.5 }], { visionRange: 11, visionFov: 1.05 }),
+            makeEnemy(8.5, 12.2, 'dog', [{ x: 4.5, y: 12.2 }, { x: 11.5, y: 12.2 }]),
+            makeEnemy(15.5, 12.2, 'dog', [{ x: 12.5, y: 12.2 }, { x: 19.5, y: 12.2 }]),
+            makeEnemy(12.0, 14.2, 'patrol', [{ x: 8.5, y: 14.2 }, { x: 15.5, y: 14.2 }], { visionRange: 11 }),
+            makeEnemy(9.0, 2.0, 'sniper', [{ x: 6.5, y: 2.0 }, { x: 11.0, y: 2.0 }], { visionRange: 14 }),
+            makeEnemy(12.0, 2.0, 'officer', [{ x: 9.5, y: 2.0 }, { x: 14.5, y: 2.0 }], { bribeCost: 130, visionRange: 12 }),
           ],
           gateOpen: true,
         };
@@ -2191,12 +2315,14 @@
       a.hp = Math.min(a.maxHp, a.hp + 30);
     });
 
+    const threatLabels = ['THREAT: HIGH', 'THREAT: EXTREME', 'THREAT: BRUTAL', 'THREAT: NIGHTMARE', 'THREAT: IMPOSSIBLE'];
+    const threatTag = threatLabels[clamp(idx, 0, threatLabels.length - 1)];
     const routeDates = { story: 'Jan 2, 2005', village: 'Jan 2, 2005', yalu: 'Nov 14, 1998', tumen: 'Feb 19, 2011', dmz: 'Oct 7, 2017' };
     const stageDate = state.zone.meta.date || routeDates[selectedRiver] || '2005';
     ui.zoneBadge.textContent = state.zone.meta.badge;
     ui.zoneName.textContent = state.zone.meta.name;
     if (ui.dateBadge) ui.dateBadge.textContent = stageDate;
-    ui.zbSub.textContent = `${state.zone.meta.badge} • ${stageDate.toUpperCase()}`;
+    ui.zbSub.textContent = `${state.zone.meta.badge} • ${stageDate.toUpperCase()} • ${threatTag}`;
     ui.zbTitle.textContent = idx === 0 ? `${state.zone.meta.name.toUpperCase()} — DAYTIME` : state.zone.riverInfo.title;
     ui.zbDesc.textContent = state.zone.meta.desc;
     ui.zoneBanner.classList.remove('hidden');
@@ -2551,7 +2677,31 @@
             }
           }
         }
-        if (hitEnemy) damageEnemy(hitEnemy, w.damage);
+        if (hitEnemy) {
+          damageEnemy(hitEnemy, w.damage);
+        } else {
+          // Counterplay: shoot out Watchtower Searchlights & Snipers to disable them for 14s!
+          for (const wt of (state.zone.watchtowers || [])) {
+            if (wt.disabledTimer > 0) continue;
+            const dW = dist(p.x, p.y, wt.x, wt.y);
+            if (dW < w.range) {
+              const angW = Math.atan2(wt.y - p.y, wt.x - p.x);
+              if (Math.abs(normAngle(angW - aimAng)) <= Math.max(0.08, Math.atan2(0.65, dW)) && hasLineOfSight(p.x, p.y, wt.x, wt.y, false)) {
+                wt.hp = (wt.hp || 75) - w.damage;
+                state.hitmarkerTimer = 0.14;
+                SFX.hit();
+                if (wt.hp <= 0) {
+                  wt.disabledTimer = 14.0;
+                  wt.hp = 75;
+                  wt.locked = false;
+                  SFX.mine();
+                  pushFeed('💥 WATCHTOWER SPOTLIGHT KNOCKED OUT (14s)!', '#5ef2a5');
+                }
+                break;
+              }
+            }
+          }
+        }
       }
       updateWeaponBar();
       // Auto-reload Crossbow right after firing its single bolt, or guns when mag hits 0!
@@ -3183,9 +3333,10 @@
       pushFeed('☀️ DAYBREAK! Guards hold fire during daytime — next nightfall in 1:00!', '#ffe799');
     }
 
-    // Floor cell checks: Indoor House (2), Tall Grass (9), Deep River Water (6)
+    // Floor cell checks: Indoor House (2), Tall Grass (9), Military Trench (10), Deep River Water (6)
     const floorCell = floorAt(p.x, p.y);
     p.inIndoors = (floorCell === 2);
+    p.inTrench = (floorCell === 10);
     p.inTallGrass = (floorCell === 9) || z.tallGrass.some(tg => dist(p.x, p.y, tg.x, tg.y) < 0.85);
     p.inHideSpot = p.inIndoors || p.inTallGrass || z.hideSpots.some(hs => dist(p.x, p.y, hs.x, hs.y) < hs.r);
 
@@ -3437,20 +3588,31 @@
             e.aimTimer -= dt;
             if (e.aimTimer <= 0) {
               e.muzzleTimer = 0.14;
-              const bSpeed = e.kind === 'sniper' ? 10.2 : (z.isRiverStage ? z.riverInfo.bulletSpeed : 8.5);
-              const spread = e.kind === 'sniper' ? rand(-0.02, 0.02) : rand(-0.05, 0.05);
+              const dsFire = getDifficultyScale();
+              const bSpeed = (e.kind === 'sniper' ? 10.6 : (z.isRiverStage ? z.riverInfo.bulletSpeed : 8.8)) * Math.min(1.42, 0.92 + dsFire * 0.14);
+              const spread = e.kind === 'sniper' ? rand(-0.018, 0.018) : rand(-0.042, 0.042);
               const shotAng = angToP + spread;
               state.bullets.push({
                 x: e.x + Math.cos(shotAng) * 0.4, y: e.y + Math.sin(shotAng) * 0.4,
                 vx: Math.cos(shotAng) * bSpeed, vy: Math.sin(shotAng) * bSpeed,
-                dmg: e.kind === 'sniper' ? 22 : e.kind === 'heavy' ? 14 : 10, life: 3.0, whizzed: false,
+                dmg: Math.round((e.kind === 'sniper' ? 24 : e.kind === 'heavy' ? 16 : 12) * Math.min(1.65, 0.85 + dsFire * 0.22)),
+                life: 3.1, whizzed: false,
               });
               if (e.kind === 'sniper') SFX.sniper(); else SFX.rifle();
-              e.fireCd = e.kind === 'sniper' ? rand(1.9, 2.5) : (z.isRiverStage ? rand(z.riverInfo.fireInterval * 0.85, z.riverInfo.fireInterval * 1.25) : rand(0.9, 1.35));
+              e.fireCd = (e.kind === 'sniper' ? rand(1.45, 2.0) : (z.isRiverStage ? rand(z.riverInfo.fireInterval * 0.72, z.riverInfo.fireInterval * 1.05) : rand(0.72, 1.12))) / Math.min(1.55, dsFire);
+              // Flanking callout: gunfire pulls nearby patrols into combat!
+              for (const allyG of z.enemies) {
+                if (allyG !== e && allyG.state === 'patrol' && dist(e.x, e.y, allyG.x, allyG.y) < 8.5) {
+                  allyG.state = 'suspicious'; allyG.provoked = true; allyG.targetX = p.x; allyG.targetY = p.y; allyG.alertTimer = 8.0;
+                }
+              }
             }
           } else {
             e.fireCd -= dt;
-            if (e.fireCd <= 0) e.aimTimer = e.kind === 'sniper' ? 0.72 : (z.isRiverStage ? 0.45 : 0.32);
+            if (e.fireCd <= 0) {
+              const dsAim = getDifficultyScale();
+              e.aimTimer = (e.kind === 'sniper' ? 0.58 : (z.isRiverStage ? 0.36 : 0.26)) / Math.min(1.45, dsAim);
+            }
           }
         } else {
           e.aimTimer = 0;
@@ -3479,6 +3641,62 @@
       const emd2 = Math.hypot(e.x - prevEx, e.y - prevEy);
       e.isMoving = emd2 > 0.002;
       if (e.isMoving) e.walkPhase = (e.walkPhase || 0) + emd2 * 9.5;
+    }
+
+    // -----------------------------------------------------------------------
+    // REALISTIC 3D GUARD WATCHTOWERS — SWEEPING SEARCHLIGHTS & TOWER SNIPERS!
+    // -----------------------------------------------------------------------
+    const diffScale = getDifficultyScale();
+    const towersHostile = state.isNightPhase || z.isRiverStage || z.isTropical || state.alarmTimer > 0;
+    for (const wt of (z.watchtowers || [])) {
+      if (wt.muzzleTimer > 0) wt.muzzleTimer -= dt;
+      if (wt.disabledTimer > 0) { wt.disabledTimer = Math.max(0, wt.disabledTimer - dt); wt.locked = false; continue; }
+
+      const sweepAng = normAngle((wt.baseAngle || Math.PI / 2) + Math.sin(state.time * (wt.sweepSpeed || 0.72) * Math.min(1.5, diffScale) + (wt.phase || 0)) * (wt.sweepArc || 0.95));
+      if (wt.spotAngle === undefined) wt.spotAngle = sweepAng;
+
+      const dW = dist(wt.x, wt.y, p.x, p.y);
+      const angToP = Math.atan2(p.y - wt.y, p.x - wt.x);
+      let effRange = (wt.range || 11.5) * Math.min(1.35, 0.95 + diffScale * 0.12);
+      if (p.inTrench) effRange *= 0.72; // Sandbag trenches reduce watchtower detection!
+      if (p.inTallGrass) effRange *= 0.65;
+
+      const canSpot = towersHostile && !p.inIndoors && !p.inSmoke && dW < effRange &&
+        Math.abs(normAngle(angToP - wt.spotAngle)) < (wt.locked ? 0.55 : 0.34) &&
+        hasLineOfSight(wt.x, wt.y, p.x, p.y, true);
+
+      if (canSpot) {
+        if (!wt.locked) {
+          SFX.alarm();
+          pushFeed('🚨 WATCHTOWER SEARCHLIGHT LOCKED ONTO YOU! DIVE INTO A TRENCH!', '#ff4d5a');
+          alertNoise(p.x, p.y, 12.0);
+        }
+        wt.locked = true;
+        anySpotted = true;
+        if (!z.isRiverStage) state.alarmTimer = Math.max(state.alarmTimer, 6.0);
+        wt.spotAngle = normAngle(wt.spotAngle + normAngle(angToP - wt.spotAngle) * Math.min(1, dt * 6));
+        wt.fireCd = (wt.fireCd || 0.65) - dt;
+        if (wt.fireCd <= 0) {
+          wt.muzzleTimer = 0.18;
+          wt.fireCd = Math.max(0.75, 1.55 / diffScale);
+          const shotAng = angToP + rand(-0.025, 0.025);
+          const bSpd = 10.6 * Math.min(1.45, 0.92 + diffScale * 0.14);
+          state.bullets.push({
+            x: wt.x + Math.cos(shotAng) * 0.65,
+            y: wt.y + Math.sin(shotAng) * 0.65,
+            vx: Math.cos(shotAng) * bSpd,
+            vy: Math.sin(shotAng) * bSpd,
+            dmg: Math.round(16 * diffScale),
+            life: 3.2,
+            whizzed: false,
+          });
+          SFX.sniper();
+        }
+      } else {
+        wt.locked = false;
+        wt.fireCd = Math.max(0.45, (wt.fireCd || 0.5));
+        wt.spotAngle = normAngle(wt.spotAngle + normAngle(sweepAng - wt.spotAngle) * Math.min(1, dt * 3.5));
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -3838,6 +4056,8 @@
       ui.stealthPill.classList.add('spotted'); ui.stealthText.textContent = 'SPOTTED';
     } else if (p.inIndoors) {
       ui.stealthPill.classList.add('hidden-cover'); ui.stealthText.textContent = 'INDOORS';
+    } else if (p.inTrench) {
+      ui.stealthPill.classList.add('hidden-cover'); ui.stealthText.textContent = 'TRENCH';
     } else if (p.inWater) {
       ui.stealthPill.classList.add('hidden-cover'); ui.stealthText.textContent = 'SWIMMING';
     } else if (p.inSmoke) {
@@ -3987,6 +4207,19 @@
         } else if (cell === 9) {
           const tuft = Math.sin(fx * 9.0 + fy * 7.0) * 10;
           r = lerp(24, 78, dayF) + tuft; g = lerp(46, 128, dayF) + tuft; b = lerp(24, 62, dayF) + tuft * 0.5;
+        } else if (cell === 10) {
+          // SUNKEN MILITARY TRENCH — Dark Mud & Wooden Duckboard Walkway Slats!
+          const slat = ((fx * 4.5) % 1 < 0.55) && ((fy * 2.2) % 1 > 0.14 && (fy * 2.2) % 1 < 0.86);
+          const mudNoise = ((Math.floor(fx * 6) ^ Math.floor(fy * 6)) & 1) * 8;
+          if (slat) {
+            r = lerp(52, 108, dayF) + mudNoise;
+            g = lerp(40, 82, dayF) + mudNoise * 0.8;
+            b = lerp(28, 56, dayF) + mudNoise * 0.6;
+          } else {
+            r = lerp(24, 62, dayF) + mudNoise;
+            g = lerp(20, 48, dayF) + mudNoise;
+            b = lerp(16, 36, dayF) + mudNoise;
+          }
         } else if (cell === 1) {
           const grain = ((Math.floor(fx * 5) ^ Math.floor(fy * 5)) & 1) * 12;
           r = lerp(34, 138, dayF) + grain; g = lerp(40, 126, dayF) + grain; b = lerp(48, 108, dayF) + grain;
@@ -4149,7 +4382,7 @@
       const perpDist = rawDist * Math.cos(rayAngle - p.angle);
       zBuffer[col] = perpDist;
 
-      const wallScale = (z.isRiverStage && hit === 3) ? 0.72 : 1.05;
+      const wallScale = (hit === 8) ? 0.68 : (z.isRiverStage && hit === 3) ? 0.72 : 1.05;
       const eyeOffset = state.waterSink * 0.22 * (projPlaneDist / perpDist);
       const lineH = (projPlaneDist / perpDist) * wallScale;
       const drawTop = horizon - lineH * 0.52 + (1.05 - wallScale) * (projPlaneDist / perpDist) * 0.45 - eyeOffset;
@@ -4191,6 +4424,15 @@
         yOff: -0.08,
         label: z.landmark.label,
         labelColor: z.landmark.color || '#ffe066',
+      });
+    }
+    // Realistic Towering 3D Guard Watchtowers with Sweeping Searchlights!
+    for (const wt of (z.watchtowers || [])) {
+      spriteList.push({
+        x: wt.x, y: wt.y,
+        watchtower3d: wt,
+        label: wt.disabledTimer > 0 ? `💥 TOWER DOWN (${Math.ceil(wt.disabledTimer)}s)` : wt.locked ? '🚨 SPOTLIGHT LOCK!' : '🗼 GUARD TOWER',
+        labelColor: wt.disabledTimer > 0 ? '#5ef2a5' : wt.locked ? '#ff2a3c' : '#ffd166',
       });
     }
     const scoutVision = hasScoutAlly();
@@ -4373,13 +4615,25 @@
     spriteList.sort((a, b) => b.dist - a.dist);
 
     for (const sp of spriteList) {
-      if (sp.dist < 0.22 || sp.dist > 19) continue;
+      const maxDrawDist = sp.watchtower3d ? 28 : 19.5;
+      if (sp.dist < 0.22 || sp.dist > maxDrawDist) continue;
       const dx = sp.x - p.x, dy = sp.y - p.y;
       const spriteAng = normAngle(Math.atan2(dy, dx) - p.angle);
       if (Math.abs(spriteAng) > activeFov * 0.78) continue;
       const perpDist = sp.dist * Math.cos(spriteAng);
       if (perpDist < 0.2) continue;
 
+      if (sp.watchtower3d) {
+        const res = render3DWatchtower(sp, perpDist, W, H, horizon, projPlaneDist, zBuffer, stripW, numRays, dayF);
+        if (res && res.visibleCols > 1 && perpDist < 17.5 && sp.label) {
+          ctx.fillStyle = sp.labelColor || '#ffd166';
+          ctx.font = '800 11px Segoe UI, sans-serif'; ctx.textAlign = 'center';
+          ctx.shadowColor = 'rgba(0,0,0,0.92)'; ctx.shadowBlur = 4;
+          ctx.fillText(sp.label, res.screenX, Math.max(16, res.topY - 8));
+          ctx.shadowBlur = 0;
+        }
+        continue;
+      }
       if (sp.char3d) {
         const res = render3DCharacter(sp, perpDist, W, H, horizon, projPlaneDist, zBuffer, stripW, numRays, dayF);
         if (res && res.visibleCols > 1 && perpDist < 13.0) {
@@ -4460,6 +4714,224 @@
 
     renderCompass();
     renderMinimap();
+  }
+
+  // Escalating "Harder, Harder, and Harder" Difficulty Curve across Chapters!
+  function getDifficultyScale() {
+    if (!state) return 1.0;
+    const idx = state.stageIdx || 0;
+    // Story Mode escalates brutally every single chapter: 1.08 -> 1.32 -> 1.55 -> 1.78 -> 2.02!
+    if (state.riverChoice === 'story') return 1.08 + idx * 0.235;
+    return idx === 0 ? 1.12 : 1.52;
+  }
+
+  // =========================================================================
+  // REALISTIC 3D GUARD WATCHTOWER RENDERER (STILTS, CABIN, ROOF, SNIPER & SPOTLIGHT!)
+  // =========================================================================
+  function render3DWatchtower(sp, perpDist, W, H, horizon, projPlaneDist, zBuffer, stripW, numRays, dayF) {
+    const p = state.player;
+    const wt = sp.watchtower3d;
+    const cosP = Math.cos(p.angle), sinP = Math.sin(p.angle);
+    const yaw = wt.spotAngle !== undefined ? wt.spotAngle : (wt.baseAngle || Math.PI / 2);
+    const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+    const eyeH = 0.504 - state.waterSink * 0.22;
+
+    const distDim = clamp(1 - perpDist / lerp(22.0, 40.0, dayF), 0.24, 1.0);
+    const litMult = clamp(lerp(0.60, 1.12, dayF) * distDim, 0.22, 1.32);
+    function shade(hex, mult) {
+      if (!hex || hex[0] !== '#') return hex || '#666';
+      const n = parseInt(hex.slice(1), 16);
+      const r = clamp(Math.round(((n >> 16) & 255) * mult * litMult), 0, 255);
+      const g = clamp(Math.round(((n >> 8) & 255) * mult * litMult), 0, 255);
+      const b = clamp(Math.round((n & 255) * mult * litMult), 0, 255);
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function worldToScreen(wx, wy, wz) {
+      const dx = wx - p.x, dy = wy - p.y;
+      const cz = dx * cosP + dy * sinP;
+      if (cz <= 0.12) return null;
+      const cx = -dx * sinP + dy * cosP;
+      return { x: W * 0.5 + (cx / cz) * projPlaneDist, y: horizon - ((wz - eyeH) / cz) * projPlaneDist, z: cz };
+    }
+
+    function localToScreen(lx, ly, lz, useSpotYaw = false) {
+      const cA = useSpotYaw ? cosY : 1, sA = useSpotYaw ? sinY : 0;
+      const wx = sp.x + lz * cA - lx * sA;
+      const wy = sp.y + lz * sA + lx * cA;
+      return worldToScreen(wx, wy, ly);
+    }
+
+    const quads = [];
+    let minSX = W + 999, maxSX = -999, minSY = H + 999;
+
+    function addTowerBox(bx, by, bz, bw, bh, bd, hex, useSpotYaw = false, opts = {}) {
+      const hw = bw * 0.5, hh = bh * 0.5, hd = bd * 0.5;
+      const raw = [
+        [-hw, -hh, -hd], [hw, -hh, -hd], [hw, hh, -hd], [-hw, hh, -hd],
+        [-hw, -hh, hd],  [hw, -hh, hd],  [hw, hh, hd],  [-hw, hh, hd],
+      ];
+      const pts = [];
+      for (let i = 0; i < 8; i++) {
+        const pt = localToScreen(bx + raw[i][0], by + raw[i][1], bz + raw[i][2], useSpotYaw);
+        if (!pt) return;
+        pts.push(pt);
+        if (pt.x < minSX) minSX = pt.x;
+        if (pt.x > maxSX) maxSX = pt.x;
+        if (pt.y < minSY) minSY = pt.y;
+      }
+      const faces = [
+        { idx: [3, 2, 6, 7], shade: 1.20, col: opts.top },
+        { idx: [4, 7, 6, 5], shade: 1.02 },
+        { idx: [0, 3, 7, 4], shade: 0.86 },
+        { idx: [1, 5, 6, 2], shade: 0.78 },
+        { idx: [0, 1, 2, 3], shade: 0.70 },
+        { idx: [0, 4, 5, 1], shade: 0.52 },
+      ];
+      for (const f of faces) {
+        const p0 = pts[f.idx[0]], p1 = pts[f.idx[1]], p2 = pts[f.idx[2]], p3 = pts[f.idx[3]];
+        const cross = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
+        if (cross >= 0) continue;
+        quads.push({
+          pts: [p0, p1, p2, p3],
+          z: (p0.z + p1.z + p2.z + p3.z) * 0.25,
+          fill: shade(f.col || hex, f.col ? 1.0 : f.shade),
+          stroke: perpDist < 16 ? 'rgba(10, 14, 20, 0.78)' : null,
+        });
+      }
+    }
+
+    const wood = wt.tropical ? '#6e5134' : '#4f3b28';
+    const steel = '#313a46';
+    const concrete = '#58626e';
+    const roofCol = wt.tropical ? '#4b5944' : '#2f3842';
+
+    // 1. Concrete Footings + 4 Tall Support Stilts (y = 0 .. 1.18)
+    for (const sx of [-0.36, 0.36]) {
+      for (const sz of [-0.36, 0.36]) {
+        addTowerBox(sx, 0.05, sz, 0.16, 0.10, 0.16, concrete);
+        addTowerBox(sx * 0.94, 0.62, sz * 0.94, 0.09, 1.12, 0.09, wood);
+      }
+    }
+    // 2. Horizontal Cross-Bracing Struts & Access Ladder Rungs
+    for (const cy of [0.46, 0.88]) {
+      addTowerBox(0, cy, -0.34, 0.72, 0.055, 0.055, wood);
+      addTowerBox(0, cy, 0.34, 0.72, 0.055, 0.055, wood);
+      addTowerBox(-0.34, cy, 0, 0.055, 0.055, 0.72, wood);
+      addTowerBox(0.34, cy, 0, 0.055, 0.055, 0.72, wood);
+    }
+    // 3. Elevated Guard Platform Deck + Sandbagged Armored Parapet Skirt!
+    addTowerBox(0, 1.20, 0, 0.98, 0.09, 0.98, wood, false, { top: '#785a3d' });
+    addTowerBox(0, 1.40, 0.44, 0.94, 0.32, 0.09, '#5e5645');
+    addTowerBox(0, 1.40, -0.44, 0.94, 0.32, 0.09, '#5e5645');
+    addTowerBox(-0.44, 1.40, 0, 0.09, 0.32, 0.84, '#5e5645');
+    addTowerBox(0.44, 1.40, 0, 0.09, 0.32, 0.84, '#5e5645');
+    // 4. 4 Corner Cabin Posts + Overhanging Two-Tier Sloped Metal Roof!
+    for (const sx of [-0.41, 0.41]) {
+      for (const sz of [-0.41, 0.41]) {
+        addTowerBox(sx, 1.74, sz, 0.075, 0.40, 0.075, steel);
+      }
+    }
+    addTowerBox(0, 1.98, 0, 1.18, 0.08, 1.18, roofCol, false, { top: '#596778' });
+    addTowerBox(0, 2.08, 0, 0.76, 0.12, 0.76, roofCol, false, { top: '#68788a' });
+
+    // 5. Perched 3D Watchtower Sniper + Rotating Searchlight Housing!
+    if (wt.disabledTimer <= 0) {
+      addTowerBox(0, 1.56, 0, 0.24, 0.24, 0.15, '#3b4f39', true); // Torso
+      addTowerBox(0, 1.76, 0, 0.16, 0.16, 0.16, '#e0b390', true); // Head
+      addTowerBox(0, 1.86, 0, 0.19, 0.07, 0.19, '#2b3829', true); // Peaked cap
+      addTowerBox(0.10, 1.62, 0.28, 0.05, 0.06, 0.48, '#1e242c', true); // Sniper rifle
+      // Rotating Searchlight Drum on Front Parapet
+      addTowerBox(-0.18, 1.62, 0.42, 0.18, 0.18, 0.18, '#1f2630', true);
+    }
+
+    if (quads.length === 0 || maxSX < 0 || minSX > W) return null;
+
+    // Z-Buffer column occlusion clip
+    const startCol = Math.max(0, Math.floor((minSX - 4) / stripW));
+    const endCol = Math.min(numRays - 1, Math.ceil((maxSX + 4) / stripW));
+    const totalCols = Math.max(1, endCol - startCol + 1);
+    const visSpans = [];
+    let visibleCols = 0, spanStart = -1;
+    const occDist = Math.max(0.12, perpDist - 0.35);
+    for (let col = startCol; col <= endCol; col++) {
+      if (occDist < zBuffer[col]) {
+        visibleCols++;
+        if (spanStart === -1) spanStart = col;
+      } else if (spanStart !== -1) {
+        visSpans.push([spanStart, col - spanStart]);
+        spanStart = -1;
+      }
+    }
+    if (spanStart !== -1) visSpans.push([spanStart, endCol - spanStart + 1]);
+    if (visibleCols === 0) return null;
+
+    ctx.save();
+    if (visibleCols < totalCols) {
+      ctx.beginPath();
+      for (const [sc, len] of visSpans) ctx.rect(sc * stripW, 0, len * stripW, H);
+      ctx.clip();
+    }
+
+    // Ground shadow
+    const basePt = localToScreen(0, 0.01, 0);
+    if (basePt) {
+      const shW = clamp((projPlaneDist / perpDist) * 0.56, 8, 160);
+      ctx.fillStyle = `rgba(0,0,0,${(0.38 * distDim).toFixed(2)})`;
+      ctx.beginPath(); ctx.ellipse(basePt.x, basePt.y, shW, shW * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+    }
+
+    quads.sort((a, b) => b.z - a.z);
+    for (const q of quads) {
+      ctx.fillStyle = q.fill;
+      ctx.beginPath();
+      ctx.moveTo(q.pts[0].x, q.pts[0].y);
+      ctx.lineTo(q.pts[1].x, q.pts[1].y);
+      ctx.lineTo(q.pts[2].x, q.pts[2].y);
+      ctx.lineTo(q.pts[3].x, q.pts[3].y);
+      ctx.closePath();
+      ctx.fill();
+      if (q.stroke) {
+        ctx.strokeStyle = q.stroke; ctx.lineWidth = 1.25; ctx.lineJoin = 'round'; ctx.stroke();
+      }
+    }
+
+    // LIVE VOLUMETRIC 3D SEARCHLIGHT CONE & GLOWING LAMP!
+    if (wt.disabledTimer <= 0) {
+      const lampPt = localToScreen(-0.18, 1.62, 0.52, true);
+      const beamLen = wt.locked ? Math.min(8.5, dist(wt.x, wt.y, p.x, p.y)) : 6.2;
+      const gPtL = worldToScreen(wt.x + Math.cos(yaw - 0.24) * beamLen, wt.y + Math.sin(yaw - 0.24) * beamLen, 0.04);
+      const gPtR = worldToScreen(wt.x + Math.cos(yaw + 0.24) * beamLen, wt.y + Math.sin(yaw + 0.24) * beamLen, 0.04);
+      if (lampPt && gPtL && gPtR) {
+        const bAlpha = wt.locked ? 0.36 : lerp(0.28, 0.09, dayF);
+        const coneGrad = ctx.createLinearGradient(lampPt.x, lampPt.y, (gPtL.x + gPtR.x) * 0.5, (gPtL.y + gPtR.y) * 0.5);
+        coneGrad.addColorStop(0, wt.locked ? `rgba(255, 75, 85, ${(bAlpha * 1.4).toFixed(2)})` : `rgba(255, 246, 195, ${(bAlpha * 1.35).toFixed(2)})`);
+        coneGrad.addColorStop(1, 'rgba(255, 240, 175, 0)');
+        ctx.fillStyle = coneGrad;
+        ctx.beginPath();
+        ctx.moveTo(lampPt.x, lampPt.y);
+        ctx.lineTo(gPtL.x, gPtL.y);
+        ctx.lineTo(gPtR.x, gPtR.y);
+        ctx.closePath();
+        ctx.fill();
+      }
+      if (lampPt) {
+        const lr = clamp((projPlaneDist / lampPt.z) * 0.16, 4, 34);
+        const lg = ctx.createRadialGradient(lampPt.x, lampPt.y, 1, lampPt.x, lampPt.y, lr * 2.2);
+        lg.addColorStop(0, wt.locked ? 'rgba(255, 160, 165, 1)' : 'rgba(255, 255, 235, 1)');
+        lg.addColorStop(0.45, wt.locked ? 'rgba(255, 45, 65, 0.7)' : 'rgba(255, 225, 130, 0.65)');
+        lg.addColorStop(1, 'rgba(255, 220, 120, 0)');
+        ctx.fillStyle = lg;
+        ctx.beginPath(); ctx.arc(lampPt.x, lampPt.y, lr * 2.2, 0, Math.PI * 2); ctx.fill();
+      }
+      if (wt.muzzleTimer > 0) {
+        const mPt = localToScreen(0.10, 1.62, 0.56, true);
+        if (mPt) drawFlash(mPt.x, mPt.y, clamp((projPlaneDist / mPt.z) * 0.28, 12, 65), 'orange');
+      }
+    }
+
+    ctx.restore();
+    return { visibleCols, screenX: (minSX + maxSX) * 0.5, topY: minSY, width: Math.max(24, maxSX - minSX) };
   }
 
   // =========================================================================
@@ -5761,14 +6233,33 @@
         else if (f === 7) { miniCtx.fillStyle = '#527e9e'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
         else if (f === 8) { miniCtx.fillStyle = '#17382e'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
         else if (f === 9) { miniCtx.fillStyle = '#1c3b23'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
+        else if (f === 10) { miniCtx.fillStyle = '#403122'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
 
         const c = z.grid[y][x];
         if (c === 0) continue;
         if (c === 5) miniCtx.fillStyle = '#3ddc84';
         else if (c === 4) miniCtx.fillStyle = '#ff4d5a';
+        else if (c === 8) miniCtx.fillStyle = '#8f7b5e';
         else miniCtx.fillStyle = '#5b6c82';
         miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
       }
+    }
+
+    // Sweeping 3D Watchtower Searchlight Cones on Minimap!
+    for (const wt of (z.watchtowers || [])) {
+      if (wt.disabledTimer <= 0) {
+        const ang = wt.spotAngle !== undefined ? wt.spotAngle : (wt.baseAngle || Math.PI / 2);
+        miniCtx.fillStyle = wt.locked ? 'rgba(255, 50, 70, 0.34)' : 'rgba(255, 232, 130, 0.18)';
+        miniCtx.beginPath();
+        miniCtx.moveTo(wt.x * sx, wt.y * sy);
+        miniCtx.arc(wt.x * sx, wt.y * sy, (wt.range || 10) * sx * 0.72, ang - 0.34, ang + 0.34);
+        miniCtx.closePath();
+        miniCtx.fill();
+      }
+      miniCtx.fillStyle = wt.disabledTimer > 0 ? '#55606e' : '#ffd166';
+      miniCtx.fillRect(wt.x * sx - 3.5, wt.y * sy - 3.5, 7, 7);
+      miniCtx.strokeStyle = '#111'; miniCtx.lineWidth = 1;
+      miniCtx.strokeRect(wt.x * sx - 3.5, wt.y * sy - 3.5, 7, 7);
     }
 
     const scout = hasScoutAlly();
