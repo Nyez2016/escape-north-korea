@@ -891,11 +891,11 @@
     laos: {
       name: 'Laos Jungle → Thailand',
       title: 'LAOS BORDER JUNGLE — CROSS THE MEKONG INTO THAILAND!',
-      desc: 'You arrived in Yunnan! Sneak or fight south through Laos border patrols, cross the Mekong River bridges, and enter the Thailand Border Post!',
+      desc: 'You arrived in Yunnan! Slip past light Laos border patrols, cross the calm Mekong River bridges, and enter the Thailand Border Post!',
       isWaterRiver: true,
-      currentSpeed: 0.45,
-      bulletSpeed: 7.2,
-      fireInterval: 1.5,
+      currentSpeed: 0.22,
+      bulletSpeed: 5.2,
+      fireInterval: 2.3,
       color: [26, 92, 68],
     },
     yalu: {
@@ -2000,9 +2000,9 @@
           ],
           brokers: [{ x: 19.5, y: 20.5, name: 'Yunnan-Laos Guide' }],
           npcs: [
-            { x: 9.5, y: 19.5, kind: 'prisoner', name: 'Guide Somchai', used: false, tip: 'Somchai whispers: "Cross either Mekong bridge ahead to reach Thailand! Take $60!"', rewardMoney: 60 },
+            { x: 9.5, y: 19.5, kind: 'prisoner', name: 'Guide Somchai', used: false, tip: 'Somchai whispers: "Laos patrols are much lighter than North Korea — cross either Mekong bridge ahead into Thailand! Take $60!"', rewardMoney: 60 },
             { x: 15.5, y: 19.5, kind: 'doctor', name: 'Jungle Medic', used: false },
-            { x: 12.0, y: 9.5, kind: 'ferryman', name: 'Mekong Boatman', used: false, cost: 50 },
+            { x: 12.0, y: 9.5, kind: 'ferryman', name: 'Mekong Boatman', used: false, cost: 25 },
           ],
           crates: [
             { x: 4.5, y: 11.5, opened: false, isSupply: false, loot: { smoke: 2, medkit: 1, money: 70, text: 'West Hut Stash: +2 Smoke, Medkit & $70!' } },
@@ -2022,24 +2022,14 @@
             { x: 4.5, y: 19.5, allyType: 'scout', name: 'Ji-Yeon', rescued: false },
           ],
           watchtowers: [
-            { x: 3.2, y: 4.2, baseAngle: Math.PI * 0.45, sweepArc: 0.95, sweepSpeed: 0.85, phase: 0.4, range: 13.0, tropical: true },
-            { x: 20.8, y: 4.2, baseAngle: Math.PI * 0.55, sweepArc: 0.95, sweepSpeed: 0.92, phase: 2.2, range: 13.0, tropical: true },
-            { x: 12.0, y: 13.2, baseAngle: Math.PI * 0.5, sweepArc: 1.2, sweepSpeed: 0.88, phase: 1.1, range: 12.0, tropical: true },
+            { x: 12.0, y: 4.2, baseAngle: Math.PI * 0.5, sweepArc: 0.85, sweepSpeed: 0.45, phase: 0.5, range: 9.0, tropical: true },
           ],
           enemies: [
-            makeEnemy(6.5, 16.5, 'patrol', [{ x: 3.5, y: 16.5 }, { x: 10.5, y: 16.5 }]),
-            makeEnemy(17.5, 16.5, 'patrol', [{ x: 13.5, y: 16.5 }, { x: 20.5, y: 16.5 }]),
-            makeEnemy(7.5, 14.2, 'heavy', [{ x: 4.5, y: 14.2 }, { x: 11.5, y: 14.2 }]),
-            makeEnemy(16.5, 14.2, 'patrol', [{ x: 12.5, y: 14.2 }, { x: 19.5, y: 14.2 }]),
-            makeEnemy(10.0, 14.4, 'dog', [{ x: 6.5, y: 14.4 }, { x: 13.5, y: 14.4 }]),
-            makeEnemy(15.5, 14.4, 'dog', [{ x: 12.5, y: 14.4 }, { x: 18.5, y: 14.4 }]),
-            makeEnemy(6.0, 9.5, 'heavy', [{ x: 3.5, y: 9.5 }, { x: 10.5, y: 9.5 }]),
-            makeEnemy(17.5, 9.5, 'heavy', [{ x: 13.5, y: 9.5 }, { x: 20.5, y: 9.5 }]),
-            makeEnemy(12.0, 9.5, 'officer', [{ x: 9.5, y: 9.5 }, { x: 14.5, y: 9.5 }], { bribeCost: 110 }),
-            makeEnemy(6.5, 4.2, 'sniper', [{ x: 4.5, y: 4.2 }, { x: 7.5, y: 4.2 }], { visionRange: 14.5 }),
-            makeEnemy(12.0, 4.2, 'sniper', [{ x: 9.5, y: 4.2 }, { x: 14.5, y: 4.2 }], { visionRange: 15.0 }),
-            makeEnemy(17.5, 4.2, 'sniper', [{ x: 16.5, y: 4.2 }, { x: 19.5, y: 4.2 }], { visionRange: 14.5 }),
-            makeEnemy(12.0, 2.5, 'officer', [{ x: 9.5, y: 2.5 }, { x: 14.5, y: 2.5 }], { bribeCost: 120 }),
+            makeEnemy(6.5, 16.5, 'patrol', [{ x: 4.0, y: 16.5 }, { x: 10.0, y: 16.5 }], { visionRange: 6.8 }),
+            makeEnemy(17.5, 16.5, 'patrol', [{ x: 14.0, y: 16.5 }, { x: 20.0, y: 16.5 }], { visionRange: 6.8 }),
+            makeEnemy(12.0, 9.5, 'officer', [{ x: 9.5, y: 9.5 }, { x: 14.5, y: 9.5 }], { visionRange: 6.8, bribeCost: 40 }),
+            makeEnemy(6.5, 4.2, 'patrol', [{ x: 4.5, y: 4.2 }, { x: 8.5, y: 4.2 }], { visionRange: 7.2 }),
+            makeEnemy(17.5, 4.2, 'patrol', [{ x: 15.5, y: 4.2 }, { x: 19.5, y: 4.2 }], { visionRange: 7.2 }),
           ],
           gateOpen: true,
         };
@@ -3131,7 +3121,8 @@
         const aimAng = normAngle(p.angle + spreadOff);
         const hit = findHitPersonOrCorpse(aimAng, w.range, false);
         if (hit) {
-          damageAnyTarget(hit, w.damage, w.id);
+          // Player's bullets/bolts ALWAYS one-shot kill any living target!
+          damageAnyTarget(hit, 9999, w.id);
         }
       }
       updateWeaponBar();
@@ -5512,13 +5503,23 @@
     renderMinimap();
   }
 
-  // Escalating "Harder, Harder, and Harder" Difficulty Curve across Chapters!
+  // Country-Based Difficulty: North Korea (Camp 14, DMZ, Tumen, Yalu) is HARD; China & Laos->Thailand are MUCH EASIER!
+  function isOutsideNorthKorea() {
+    if (!state) return false;
+    if (state.zone && (state.zone.wallTheme === 'china' || state.zone.wallTheme === 'laos')) return true;
+    if (state.riverChoice === 'beijing' || state.riverChoice === 'laos') return true;
+    if (state.riverChoice === 'story' && (state.stageIdx || 0) >= 4) return true;
+    return false;
+  }
+
   function getDifficultyScale() {
     if (!state) return 1.0;
+    if (isOutsideNorthKorea()) return 0.55; // China & Laos->Thailand are significantly easier!
     const idx = state.stageIdx || 0;
-    // Story Mode escalates brutally every single chapter: 1.08 -> 1.32 -> 1.55 -> 1.78 -> 2.02!
-    if (state.riverChoice === 'story') return 1.08 + idx * 0.235;
-    return idx === 0 ? 1.12 : 1.52;
+    // North Korea stages stay brutally hard & escalate through the NK border:
+    // Camp 14 (1.22) -> DMZ (1.48) -> Tumen (1.74) -> Yalu (2.00)
+    if (state.riverChoice === 'story') return 1.22 + idx * 0.26;
+    return idx === 0 ? 1.24 : 1.68;
   }
 
   // =========================================================================
