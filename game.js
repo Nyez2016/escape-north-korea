@@ -3080,7 +3080,7 @@
     if (e.hp <= 0) {
       const idx = state.zone.enemies.indexOf(e);
       if (idx !== -1) state.zone.enemies.splice(idx, 1);
-      state.stats.guardsEliminated++;
+      if (e.kind !== 'snitch') state.stats.guardsEliminated++;
       // Launch articulated 3D ragdoll with current weapon knockback!
       spawnRagdoll(e, state.player.weaponIdx);
       const cashDrop = e.kind === 'heavy' ? 55 : e.kind === 'officer' ? 50 : 30;
@@ -3105,19 +3105,27 @@
         const label = e.kind === 'dog' ? 'Patrol Hound neutralized' : 'Camp Snitch silenced';
         pushFeed(`${label} (+$${cashDrop})`, '#7ee8ff');
       }
-      // Provoke nearby witness guards if you attack a guard in broad daylight (unless silent hidden takedown)!
-      const wasSilentKill = (specialMsg === 'SILENT TAKEDOWN!');
-      for (const other of state.zone.enemies) {
-        if (other.state === 'bribed') continue;
-        const dOther = dist(e.x, e.y, other.x, other.y);
-        if (dOther < (wasSilentKill ? 3.2 : 8.5) && hasLineOfSight(other.x, other.y, e.x, e.y, true)) {
-          other.provoked = true;
-          other.state = 'alert';
-          other.targetX = state.player.x;
-          other.targetY = state.player.y;
-          other.alertTimer = 12.0;
+      // Snitches are non-guard NPCs — attacking/silencing them does NOT provoke guards!
+      if (e.kind !== 'snitch') {
+        const wasSilentKill = (specialMsg === 'SILENT TAKEDOWN!');
+        for (const other of state.zone.enemies) {
+          if (other.state === 'bribed' || other.kind === 'snitch') continue;
+          const dOther = dist(e.x, e.y, other.x, other.y);
+          if (dOther < (wasSilentKill ? 3.2 : 8.5) && hasLineOfSight(other.x, other.y, e.x, e.y, true)) {
+            other.provoked = true;
+            other.state = 'alert';
+            other.targetX = state.player.x;
+            other.targetY = state.player.y;
+            other.alertTimer = 12.0;
+          }
         }
       }
+    } else if (e.kind === 'snitch') {
+      // Snitch is a non-guard NPC: never provokes guards in daytime; panics & runs away!
+      const away = Math.atan2(e.y - state.player.y, e.x - state.player.x);
+      e.angle = away;
+      moveWithCollision(e, Math.cos(away) * 0.45, Math.sin(away) * 0.45);
+      showDialogue('CAMP SNITCH', '"Hey! Stop hitting me — I\'m not a guard!"', '#ff9f66');
     } else {
       // Attacked guard IMMEDIATELY fights back — even during Daytime!
       const wasCalm = !e.provoked && !state.isNightPhase;
@@ -3132,7 +3140,7 @@
         pushFeed('⚠ GUARD PROVOKED! Guards are attacking you!', '#ff5a69');
       }
       for (const other of state.zone.enemies) {
-        if (other === e || other.state === 'bribed') continue;
+        if (other === e || other.state === 'bribed' || other.kind === 'snitch') continue;
         if (dist(e.x, e.y, other.x, other.y) < 7.5 && hasLineOfSight(other.x, other.y, e.x, e.y, true)) {
           other.provoked = true;
           other.state = 'alert';
@@ -3177,7 +3185,7 @@
         const who = e.kind === 'snitch' ? 'Snitch' : 'Officer';
         consider(e.x, e.y, 'bribe', e, `Bribe ${who} ($${e.bribeCost})`);
       } else {
-        const gName = e.kind === 'dog' ? 'Guard Hound' : e.kind === 'heavy' ? 'Heavy Guard' : e.kind === 'sniper' ? 'Watch Sniper' : e.kind === 'officer' ? 'Officer' : 'Guard';
+        const gName = e.kind === 'dog' ? 'Guard Hound' : e.kind === 'snitch' ? 'Camp Snitch' : e.kind === 'heavy' ? 'Heavy Guard' : e.kind === 'sniper' ? 'Watch Sniper' : e.kind === 'officer' ? 'Officer' : 'Guard';
         consider(e.x, e.y, 'talk_guard', e, `Talk to ${gName}`);
       }
     }
@@ -3317,6 +3325,9 @@
       if (e.kind === 'dog') {
         SFX.bark();
         showDialogue('GUARD HOUND', '"*Grrrr...* (The patrol hound sniffs your boots warily)"', '#f5b942');
+      } else if (e.kind === 'snitch') {
+        SFX.click();
+        showDialogue('CAMP SNITCH', e.state === 'bribed' ? '"Don\'t worry, I\'m no guard — my lips are sealed!"' : '"Keep your distance... or slip me cash before curfew!"', '#ff9f66');
       } else if (e.state === 'bribed') {
         SFX.click();
         showDialogue('BRIBED OFFICER', '"You paid well. I didn\'t see a thing — move along."', '#5ef2a5');
@@ -3867,7 +3878,7 @@
               e.fireCd = (e.kind === 'sniper' ? rand(1.45, 2.0) : (z.isRiverStage ? rand(z.riverInfo.fireInterval * 0.72, z.riverInfo.fireInterval * 1.05) : rand(0.72, 1.12))) / Math.min(1.55, dsFire);
               // Flanking callout: gunfire pulls nearby patrols into combat!
               for (const allyG of z.enemies) {
-                if (allyG !== e && allyG.state === 'patrol' && dist(e.x, e.y, allyG.x, allyG.y) < 8.5) {
+                if (allyG !== e && allyG.kind !== 'snitch' && allyG.state === 'patrol' && dist(e.x, e.y, allyG.x, allyG.y) < 8.5) {
                   allyG.state = 'suspicious'; allyG.provoked = true; allyG.targetX = p.x; allyG.targetY = p.y; allyG.alertTimer = 8.0;
                 }
               }
@@ -4111,7 +4122,7 @@
       if (a.fireCd <= 0) {
         let bestE = null, bestD = a.range;
         for (const e of z.enemies) {
-          if (e.state === 'bribed') continue;
+          if (e.state === 'bribed' || e.kind === 'snitch') continue;
           const de = dist(a.x, a.y, e.x, e.y);
           const shouldShoot = state.isNightPhase || z.isRiverStage || e.state === 'alert' || e.hp < e.maxHp || de < 6.5;
           if (!shouldShoot) continue;
@@ -4863,7 +4874,7 @@
       let labelColor = '#d2e2f2';
       if (e.state === 'bribed') { label = 'BRIBED ✓'; labelColor = '#3ddc84'; }
       else if (e.kind === 'officer') { label = `OFFICER ($${e.bribeCost} [E]) • ${wName}`; labelColor = '#ffd166'; }
-      else if (e.kind === 'snitch') { label = `SNITCH (BRIBE $${e.bribeCost} [E])`; labelColor = '#ff9f66'; }
+      else if (e.kind === 'snitch') { label = `SNITCH NPC (BRIBE $${e.bribeCost} [E])`; labelColor = '#ff9f66'; }
       else if (e.kind === 'sniper' && e.aimTimer > 0) { label = '🎯 SNIPER LOCK!'; labelColor = '#ff2a3c'; }
       else if (e.aimTimer > 0) { label = '⚠ AIMING!'; labelColor = '#ff4d5a'; }
       else if (e.state === 'alert') { label = e.kind === 'dog' ? '🐕 CHASING!' : `! HOSTILE (${wName || ''}) !`; labelColor = '#ff5a69'; }
