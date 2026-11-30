@@ -10,6 +10,8 @@
   const miniCtx = miniCanvas.getContext('2d');
   const compassCanvas = document.getElementById('compassCanvas');
   const compassCtx = compassCanvas.getContext('2d');
+  const cutsceneCanvas = document.getElementById('cutsceneCanvas');
+  const csCtx = cutsceneCanvas ? cutsceneCanvas.getContext('2d') : null;
 
   // Offscreen fast perspective floor & river buffer
   const FLOOR_W = 320;
@@ -39,6 +41,15 @@
     shopModal: document.getElementById('shop-modal'),
     pauseModal: document.getElementById('pause-modal'),
     endModal: document.getElementById('end-modal'),
+    cutsceneOverlay: document.getElementById('cutscene-overlay'),
+    csBadge: document.getElementById('cs-badge'),
+    csLocation: document.getElementById('cs-location'),
+    csTitle: document.getElementById('cs-title'),
+    csText: document.getElementById('cs-text'),
+    csDots: document.getElementById('cs-dots'),
+    btnSkipCs: document.getElementById('btn-skip-cs'),
+    btnNextCs: document.getElementById('btn-next-cs'),
+    routeStory: document.getElementById('route-story'),
     routeYalu: document.getElementById('route-yalu'),
     routeTumen: document.getElementById('route-tumen'),
     routeDmz: document.getElementById('route-dmz'),
@@ -249,7 +260,31 @@
     thud() { this.noise(0.11, 0.14, 240); this.tone(85, 'sine', 0.12, 0.12, 36); },
     gate() { this.tone(175, 'sawtooth', 0.25, 0.12, 330, 0); this.tone(360, 'triangle', 0.25, 0.12, 540, 0.15); },
     victory() { [523, 659, 784, 1046].forEach((n, i) => this.tone(n, 'triangle', 0.28, 0.14, null, i * 0.12)); },
-    gameover() { [330, 293, 246, 196].forEach((n, i) => this.tone(n, 'sawtooth', 0.26, 0.1, null, i * 0.14)); }
+    gameover() { [330, 293, 246, 196].forEach((n, i) => this.tone(n, 'sawtooth', 0.26, 0.1, null, i * 0.14)); },
+    dramaticHit() {
+      this.noise(0.28, 0.34, 480);
+      this.tone(140, 'sawtooth', 0.35, 0.24, 34, 0);
+      this.tone(72, 'sine', 0.45, 0.22, 32, 0.18);
+    },
+    sirenFlash() {
+      this.tone(740, 'sawtooth', 0.24, 0.11, 1040, 0);
+      this.tone(1040, 'sawtooth', 0.24, 0.11, 740, 0.25);
+      this.tone(740, 'sawtooth', 0.24, 0.11, 1040, 0.50);
+    },
+    trainHorn() {
+      this.tone(185, 'sawtooth', 0.95, 0.13, 178, 0);
+      this.tone(233, 'sawtooth', 0.95, 0.11, 224, 0);
+      this.tone(277, 'triangle', 0.85, 0.09, 268, 0.04);
+      this.noise(0.65, 0.08, 700);
+    },
+    jetEngine() {
+      this.noise(1.15, 0.16, 620);
+      this.tone(110, 'sawtooth', 1.0, 0.10, 320, 0);
+      this.tone(220, 'triangle', 0.95, 0.08, 520, 0.1);
+    },
+    wind() {
+      this.noise(0.85, 0.10, 420);
+    },
   };
 
   // =========================================================================
@@ -625,6 +660,39 @@
       grad.addColorStop(1, 'rgba(130, 148, 168, 0)');
       g.fillStyle = grad; g.fillRect(0, 0, 64, 64);
     });
+    // Waiting Express Train at Yalu North Bank (Chapter 4 Story Objective!)
+    SPRITES.train = makeCanvas(64, 64, g => {
+      // Glowing golden headlight halo
+      const hg = g.createRadialGradient(32, 34, 4, 32, 34, 30);
+      hg.addColorStop(0, 'rgba(255, 232, 130, 0.85)');
+      hg.addColorStop(1, 'rgba(255, 185, 60, 0)');
+      g.fillStyle = hg; g.fillRect(0, 0, 64, 64);
+      // Dark steel locomotive front + green/gold stripe
+      g.fillStyle = '#1e3830'; g.fillRect(10, 14, 44, 42);
+      g.fillStyle = '#2c5446'; g.fillRect(12, 16, 40, 34);
+      g.fillStyle = '#ffd166'; g.fillRect(10, 38, 44, 5);
+      // Illuminated cab windows + blazing headlight
+      g.fillStyle = '#ffe999'; g.fillRect(16, 20, 13, 10); g.fillRect(35, 20, 13, 10);
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(32, 46, 5.5, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#111820'; g.lineWidth = 2; g.strokeRect(10, 14, 44, 42);
+      // Iron cowcatcher / rails
+      g.fillStyle = '#252d36'; g.fillRect(14, 54, 36, 7);
+    });
+    // Thailand Border Asylum Gate Archway (Chapter 5 Final Destination!)
+    SPRITES.thai_gate = makeCanvas(64, 64, g => {
+      const gg = g.createRadialGradient(32, 32, 6, 32, 32, 30);
+      gg.addColorStop(0, 'rgba(94, 242, 165, 0.65)');
+      gg.addColorStop(1, 'rgba(94, 242, 165, 0)');
+      g.fillStyle = gg; g.fillRect(0, 0, 64, 64);
+      // Pillars + Thailand Flag banner (Red-White-Blue-White-Red!)
+      g.fillStyle = '#e8eef5'; g.fillRect(8, 18, 7, 44); g.fillRect(49, 18, 7, 44);
+      g.fillStyle = '#d92638'; g.fillRect(6, 8, 52, 4);
+      g.fillStyle = '#ffffff'; g.fillRect(6, 12, 52, 3);
+      g.fillStyle = '#1c3a8a'; g.fillRect(6, 15, 52, 6);
+      g.fillStyle = '#ffffff'; g.fillRect(6, 21, 52, 3);
+      g.fillStyle = '#d92638'; g.fillRect(6, 24, 52, 4);
+      g.strokeStyle = '#ffd166'; g.lineWidth = 1.8; g.strokeRect(6, 8, 52, 20);
+    });
     // Apply realistic weathered surface grain to all wall textures!
     Object.keys(WALL_TEX).forEach(k => {
       const c = WALL_TEX[k];
@@ -636,9 +704,29 @@
   // =========================================================================
   // GAME CONFIG: 7 WEAPONS (GUARD DROPS ONLY!), ROUTES & SHOP (NO WEAPONS!)
   // =========================================================================
-  let selectedRiver = 'yalu'; // 'yalu' | 'tumen' | 'dmz' | 'village'
+  let selectedRiver = 'story'; // 'story' | 'yalu' | 'tumen' | 'dmz' | 'village'
 
   const RIVER_INFO = {
+    story: {
+      name: 'Full Escape Story',
+      title: 'FULL STORY CAMPAIGN — CAMP 14 TO SOUTH KOREA',
+      desc: 'Camp 14 → DMZ Ambush → Tumen River → Yalu Express Train → Yunnan → Laos Jungle → Thailand → South Korea!',
+      isWaterRiver: false,
+      currentSpeed: 0,
+      bulletSpeed: 7.4,
+      fireInterval: 1.35,
+      color: [28, 56, 30],
+    },
+    laos: {
+      name: 'Laos Jungle → Thailand',
+      title: 'LAOS BORDER JUNGLE — CROSS THE MEKONG INTO THAILAND!',
+      desc: 'You arrived in Yunnan! Sneak or fight south through Laos border patrols, cross the Mekong River bridges, and enter the Thailand Border Post!',
+      isWaterRiver: true,
+      currentSpeed: 0.45,
+      bulletSpeed: 7.2,
+      fireInterval: 1.5,
+      color: [26, 92, 68],
+    },
     yalu: {
       name: 'Yalu River',
       title: 'YALU RIVER — RUINED BRIDGE & ISLAND',
@@ -1109,7 +1197,7 @@
       //   - tumen   -> Hoeryong Timber Camp (26x20 Wide)    Feb 19, 2011
       //   - dmz     -> Kaesong Garrison     (20x26 Long)    Oct 7, 2017
       // =====================================================================
-      if (selectedRiver === 'village') {
+      if (selectedRiver === 'village' || selectedRiver === 'story') {
         // MAP 1A: KAECHON CAMP 14 — LARGE 28x28 COMPOUND — JAN 2, 2005
         const wallRows = [
           '2222222222225555222222222222',
@@ -1162,10 +1250,12 @@
           floorGrid,
           isRiverStage: false,
           meta: {
-            badge: 'CAMP 14 (28×28)',
+            badge: selectedRiver === 'story' ? 'CH 1/5 • CAMP 14' : 'CAMP 14 (28×28)',
             name: 'Kaechon Camp 14',
             date: 'Jan 2, 2005',
-            desc: 'JAN 2, 2005 • Large 28×28 Compound — Search 6 enterable barracks, hide at night, and claim randomized weapons from guards!',
+            desc: selectedRiver === 'story'
+              ? 'CHAPTER 1: Escape Camp 14! Scavenge barracks by day, survive the night curfew, claim guard weapons, and break out north toward the DMZ!'
+              : 'JAN 2, 2005 • Large 28×28 Compound — Search 6 enterable barracks, hide at night, and claim randomized weapons from guards!',
           },
           spawn: { x: 14.0, y: 25.5, angle: -Math.PI / 2 },
           exitPos: { x: 14.0, y: 1.2 },
@@ -1516,11 +1606,128 @@
       }
     } else {
       // =====================================================================
-      // STAGE 2: 3 COMPLETELY DIFFERENT CROSSING MAPS (YALU / TUMEN / DMZ)!
+      // STAGE 2..5: STORY CAMPAIGN CHAPTERS & CROSSING MAPS
+      //   Story Mode: 1=DMZ, 2=Tumen, 3=Yalu+Train, 4=Laos Jungle -> Thailand
       // =====================================================================
-      const info = RIVER_INFO[selectedRiver];
+      const isStory = selectedRiver === 'story';
+      const mapKey = isStory
+        ? (stageIdx === 1 ? 'dmz' : stageIdx === 2 ? 'tumen' : stageIdx === 3 ? 'yalu' : 'laos')
+        : selectedRiver;
+      const info = RIVER_INFO[mapKey] || RIVER_INFO.yalu;
 
-      if (selectedRiver === 'yalu') {
+      if (mapKey === 'laos') {
+        // ===================================================================
+        // CHAPTER 5 (NEW 3D MAP!): LAOS JUNGLE BORDER -> THAILAND (MEKONG)
+        // ===================================================================
+        const wallRows = [
+          '222222222255552222222222',
+          '2......................2',
+          '2..111............111..2',
+          '2......................2',
+          '2......................2',
+          '2......................2',
+          '2......................2',
+          '2......................2',
+          '2......................2',
+          '2......................2',
+          '2..1111..........1111..2',
+          '2..1..1..........1..1..2',
+          '2..1..1..........1..1..2',
+          '2..1.11..........11.1..2',
+          '2......................2',
+          '2.......33....33.......2',
+          '2......................2',
+          '2..111............111..2',
+          '2......................2',
+          '2......................2',
+          '2......................2',
+          '2......................2',
+          '2......................2',
+          '222222222222222222222222',
+        ];
+        const parsedW = parseGrid(wallRows);
+        const floorGrid = Array.from({ length: 24 }, () => Array(24).fill(0));
+        // Thailand Immigration Safe Bank (North y=1..4)
+        paintRect(floorGrid, 1, 1, 22, 4, 8);
+        // Wide Mekong River (y=5..8) + Two Wooden Plank Bridges (x=5..6 & x=17..18)!
+        paintRect(floorGrid, 1, 5, 22, 8, 6);
+        paintRect(floorGrid, 5, 5, 6, 8, 7);
+        paintRect(floorGrid, 17, 5, 18, 8, 7);
+        // Dense Laos Tropical Tall Grass Cover Zones
+        paintRect(floorGrid, 1, 14, 6, 16, 9);
+        paintRect(floorGrid, 17, 14, 22, 16, 9);
+        paintRect(floorGrid, 9, 10, 14, 13, 9);
+        paintRect(floorGrid, 1, 9, 22, 9, 9);
+        // Enterable Bamboo Stilt Huts (floorGrid = 2 indoors)
+        paintRect(floorGrid, 4, 11, 5, 12, 2);
+        paintRect(floorGrid, 18, 11, 19, 12, 2);
+
+        return {
+          ...parsedW,
+          floorGrid,
+          isRiverStage: true,
+          isDmzStage: false,
+          isTropical: true,
+          noResetOnHit: true,
+          riverType: 'laos',
+          riverInfo: info,
+          riverStartY: 9.0,
+          farShoreY: 4.5,
+          meta: {
+            badge: 'CH 5/5 • LAOS → THAILAND',
+            name: 'Laos Jungle → Thailand Border',
+            date: 'Yunnan → Mekong',
+            desc: 'CHAPTER 5: You arrived in Yunnan! Navigate through Laos jungle patrols, cross the Mekong River bridges, and enter the Thailand Border Post to fly to South Korea!',
+          },
+          landmark: { x: 12.0, y: 1.35, sprite: 'thai_gate', label: '🇹🇭 THAILAND BORDER POST — ENTER!', color: '#5ef2a5', scale: 1.4 },
+          wanderers: spawnWanderers(parsedW.grid, parsedW.W, parsedW.H, 6, 14, 22),
+          spawn: { x: 12.0, y: 21.0, angle: -Math.PI / 2 },
+          exitPos: { x: 12.0, y: 1.2 },
+          tallGrass: [
+            { x: 3.5, y: 15.2 }, { x: 5.5, y: 15.2 }, { x: 18.5, y: 15.2 }, { x: 20.5, y: 15.2 },
+            { x: 10.5, y: 12.0 }, { x: 13.5, y: 12.0 }, { x: 11.8, y: 10.2 },
+            { x: 3.5, y: 9.2 }, { x: 9.5, y: 9.2 }, { x: 14.5, y: 9.2 }, { x: 20.5, y: 9.2 },
+          ],
+          mines: [],
+          hideSpots: [
+            { x: 4.8, y: 11.8, r: 1.4, name: 'West Bamboo Hut (Indoors)' },
+            { x: 18.8, y: 11.8, r: 1.4, name: 'East Bamboo Hut (Indoors)' },
+          ],
+          brokers: [{ x: 19.5, y: 20.5, name: 'Yunnan-Laos Guide' }],
+          npcs: [
+            { x: 9.5, y: 19.5, kind: 'prisoner', name: 'Guide Somchai', used: false, tip: 'Somchai whispers: "Cross either Mekong bridge ahead to reach Thailand! Take $60!"', rewardMoney: 60 },
+            { x: 15.5, y: 19.5, kind: 'doctor', name: 'Jungle Medic', used: false },
+            { x: 12.0, y: 9.5, kind: 'ferryman', name: 'Mekong Boatman', used: false, cost: 50 },
+          ],
+          crates: [
+            { x: 4.5, y: 11.5, opened: false, isSupply: false, loot: { smoke: 2, medkit: 1, money: 70, text: 'West Hut Stash: +2 Smoke, Medkit & $70!' } },
+            { x: 19.2, y: 11.5, opened: false, isSupply: false, loot: { smoke: 3, money: 80, text: 'East Hut Stash: +3 Smoke & $80!' } },
+            { x: 14.5, y: 20.5, opened: false, isSupply: false, loot: { medkit: 1, smoke: 2, money: 55, text: 'Trail Pack: +2 Smoke, Medkit & $55!' } },
+          ],
+          chests: [
+            { x: 5.2, y: 12.2, opened: false, loot: { money: 140, ammoAll: true, smoke: 2, text: '💰 JUNGLE CHEST: +$140, Ammo & 2 Smoke!' } },
+            { x: 18.5, y: 12.2, opened: false, loot: { money: 150, medkit: 1, armor: 20, text: '💰 SMUGGLER CHEST: +$150, Medkit & +20 Armor!' } },
+          ],
+          pickups: [
+            { x: 12.0, y: 16.5, kind: 'money', amount: 65 },
+            { x: 5.5, y: 7.0, kind: 'money', amount: 75 },
+            { x: 17.5, y: 7.0, kind: 'money', amount: 75 },
+          ],
+          hostages: [
+            { x: 4.5, y: 19.5, allyType: 'scout', name: 'Ji-Yeon', rescued: false },
+          ],
+          enemies: [
+            makeEnemy(7.5, 14.2, 'patrol', [{ x: 4.5, y: 14.2 }, { x: 11.5, y: 14.2 }]),
+            makeEnemy(16.5, 14.2, 'patrol', [{ x: 12.5, y: 14.2 }, { x: 19.5, y: 14.2 }]),
+            makeEnemy(12.0, 14.4, 'dog', [{ x: 8.5, y: 14.4 }, { x: 15.5, y: 14.4 }]),
+            makeEnemy(6.0, 9.5, 'heavy', [{ x: 3.5, y: 9.5 }, { x: 10.5, y: 9.5 }]),
+            makeEnemy(17.5, 9.5, 'patrol', [{ x: 13.5, y: 9.5 }, { x: 20.5, y: 9.5 }]),
+            makeEnemy(12.0, 4.2, 'sniper', [{ x: 9.5, y: 4.2 }, { x: 14.5, y: 4.2 }], { visionRange: 13.5 }),
+            makeEnemy(12.0, 3.0, 'officer', [{ x: 9.5, y: 3.0 }, { x: 14.5, y: 3.0 }], { bribeCost: 85 }),
+          ],
+          gateOpen: true,
+        };
+      } else if (mapKey === 'yalu') {
         // MAP 2A: YALU RIVER — RUINED WESTERN BRIDGE + MID-RIVER ISLAND HUT + SNIPER TOWERS!
         const wallRows = [
           '222222222255552222222222',
@@ -1570,7 +1777,15 @@
           riverInfo: info,
           riverStartY: 14.8,
           farShoreY: 5.2,
-          meta: { badge: 'STAGE 2/2', name: info.name, date: 'Nov 14, 1998', desc: info.desc },
+          meta: {
+            badge: isStory ? 'CH 4/5 • YALU → TRAIN' : 'STAGE 2/2',
+            name: isStory ? 'Yalu River → Express Train' : info.name,
+            date: isStory ? 'Attempt #3 • Night Train' : 'Nov 14, 1998',
+            desc: isStory
+              ? 'CHAPTER 4: After all you have learned, cross the Yalu River into China and RUSH INTO THE WAITING EXPRESS TRAIN to Yunnan!'
+              : info.desc,
+          },
+          landmark: isStory ? { x: 12.0, y: 1.35, sprite: 'train', label: '🚂 RUSH INTO EXPRESS TRAIN TO YUNNAN!', color: '#ffe066', scale: 1.4 } : null,
           wanderers: spawnWanderers(parsedW.grid, parsedW.W, parsedW.H, 3, 17, 22),
           spawn: { x: 12.0, y: 20.5, angle: -Math.PI / 2 },
           exitPos: { x: 12.0, y: 1.2 },
@@ -1611,7 +1826,7 @@
           ],
           gateOpen: true,
         };
-      } else if (selectedRiver === 'tumen') {
+      } else if (mapKey === 'tumen') {
         // MAP 2B: TUMEN RIVER — WINDING DIAGONAL S-CURVE CANYON GORGE & ICE FLOES!
         const wallRows = [
           '222222222255552222222222',
@@ -1664,7 +1879,14 @@
           riverInfo: info,
           riverStartY: 14.5,
           farShoreY: 4.8,
-          meta: { badge: 'STAGE 2/2', name: info.name, date: 'Nov 14, 1998', desc: info.desc },
+          meta: {
+            badge: isStory ? 'CH 3/5 • TUMEN RIVER' : 'STAGE 2/2',
+            name: info.name,
+            date: isStory ? 'Attempt #2 • China Border' : 'Feb 19, 2011',
+            desc: isStory
+              ? 'CHAPTER 3: Escorted back from the DMZ — now try crossing the frozen Tumen River north into China!'
+              : info.desc,
+          },
           wanderers: spawnWanderers(parsedW.grid, parsedW.W, parsedW.H, 3, 17, 22),
           spawn: { x: 12.0, y: 20.5, angle: -Math.PI / 2 },
           exitPos: { x: 12.0, y: 1.2 },
@@ -1747,7 +1969,14 @@
           riverInfo: info,
           riverStartY: 15.2,
           farShoreY: 4.8,
-          meta: { badge: 'STAGE 2/2', name: info.name, date: 'Nov 14, 1998', desc: info.desc },
+          meta: {
+            badge: isStory ? 'CH 2/5 • THE DMZ' : 'STAGE 2/2',
+            name: info.name,
+            date: isStory ? 'Attempt #1 • 38th Parallel' : 'Oct 7, 2017',
+            desc: isStory
+              ? 'CHAPTER 2: You broke out of Camp 14! Sprint through the heavily guarded DMZ trenches toward the 38th Parallel!'
+              : info.desc,
+          },
           wanderers: spawnWanderers(parsedW.grid, parsedW.W, parsedW.H, 3, 17, 22),
           spawn: { x: 12.0, y: 20.5, angle: -Math.PI / 2 },
           exitPos: { x: 12.0, y: 1.2 },
@@ -1829,6 +2058,8 @@
   }
 
   function startNewGame() {
+    activeCutscene = null;
+    if (ui.cutsceneOverlay) ui.cutsceneOverlay.classList.add('hidden');
     allyNameIdx = 0;
     state = {
       running: true,
@@ -1942,7 +2173,12 @@
     state.indoorBlend = 0;
     state.inRiverCrossing = false;
 
-    if (idx === 1) {
+    if (state.zone.isTropical) {
+      // Chapter 5: Bright warm tropical daylight in Laos -> Thailand!
+      state.cycleTime = 18.0;
+      state.isNightPhase = false;
+      state.player.flashlight = false;
+    } else if (idx >= 1) {
       state.cycleTime = 60.0;
       state.isNightPhase = true;
       state.player.flashlight = true;
@@ -1955,7 +2191,7 @@
       a.hp = Math.min(a.maxHp, a.hp + 30);
     });
 
-    const routeDates = { village: 'Jan 2, 2005', yalu: 'Nov 14, 1998', tumen: 'Feb 19, 2011', dmz: 'Oct 7, 2017' };
+    const routeDates = { story: 'Jan 2, 2005', village: 'Jan 2, 2005', yalu: 'Nov 14, 1998', tumen: 'Feb 19, 2011', dmz: 'Oct 7, 2017' };
     const stageDate = state.zone.meta.date || routeDates[selectedRiver] || '2005';
     ui.zoneBadge.textContent = state.zone.meta.badge;
     ui.zoneName.textContent = state.zone.meta.name;
@@ -1964,7 +2200,7 @@
     ui.zbTitle.textContent = idx === 0 ? `${state.zone.meta.name.toUpperCase()} — DAYTIME` : state.zone.riverInfo.title;
     ui.zbDesc.textContent = state.zone.meta.desc;
     ui.zoneBanner.classList.remove('hidden');
-    state.bannerTimer = 4.4;
+    state.bannerTimer = 4.6;
   }
 
   // =========================================================================
@@ -2058,6 +2294,8 @@
       pushFeed(
         selectedRiver === 'village'
           ? 'FENCE POWER CUT! Break out North through the Camp 14 Perimeter Gate!'
+          : selectedRiver === 'story'
+          ? 'PERIMETER BREACHED! Escape Camp 14 North and run for THE DMZ!'
           : `PERIMETER BREACHED! Escape Camp 14 North to ${RIVER_INFO[selectedRiver].name}!`,
         '#3ddc84'
       );
@@ -2837,7 +3075,7 @@
   // MAIN SIMULATION UPDATE
   // =========================================================================
   function update(dt) {
-    if (!state || !state.running || state.paused || state.shopOpen || state.cardsOpen || state.ended) return;
+    if (!state || !state.running || state.paused || state.shopOpen || state.cardsOpen || state.ended || activeCutscene) return;
 
     state.time += dt;
     const p = state.player;
@@ -3078,7 +3316,7 @@
     // ENEMIES AI (STRICTLY NEVER SHOOT DURING DAYTIME!)
     // -----------------------------------------------------------------------
     let anySpotted = false;
-    const isDaytime = !state.isNightPhase;
+    const isDaytime = !state.isNightPhase && !z.isTropical;
 
     for (const e of z.enemies) {
       if (e.hitFlash > 0) e.hitFlash -= dt;
@@ -3226,7 +3464,17 @@
 
       if (dP < 0.38) {
         state.bullets.splice(i, 1);
-        if (z.isRiverStage && state.inRiverCrossing) {
+        // STORY CHAPTER 2 (DMZ): Getting shot triggers Cutscene 1 (Shot at DMZ & Escorted Back)!
+        if (state.riverChoice === 'story' && state.stageIdx === 1) {
+          state.damageFlashVal = 1.0; ui.damageFlash.style.opacity = '1';
+          SFX.dramaticHit();
+          state.bullets = [];
+          startCutscene('dmz_captured', () => {
+            p.hp = p.maxHp; p.stamina = p.maxStamina;
+            loadStage(2); // Chapter 3: Tumen River!
+          });
+          return;
+        } else if (z.isRiverStage && state.inRiverCrossing && !z.noResetOnHit) {
           state.riverRetries++;
           state.damageFlashVal = 1.0; ui.damageFlash.style.opacity = '1';
           SFX.hurt(); SFX.alarm();
@@ -3377,11 +3625,52 @@
     }
 
     // -----------------------------------------------------------------------
-    // STAGE TRANSITION / FREEDOM VICTORY
+    // STAGE TRANSITION / 5-CHAPTER STORY CAMPAIGN CUTSCENES / FREEDOM VICTORY
     // -----------------------------------------------------------------------
     const curCell = cellAt(p.x, p.y);
-    if (curCell === 5 || (p.y < 1.45 && Math.abs(p.x - z.exitPos.x) < 2.2)) {
-      if (state.stageIdx === 0 && state.riverChoice !== 'village') {
+    const hitExit = curCell === 5 || (p.y < 1.55 && Math.abs(p.x - z.exitPos.x) < 2.2);
+    if (hitExit) {
+      if (state.riverChoice === 'story') {
+        if (state.stageIdx === 0) {
+          // Ch 1 Camp 14 -> Ch 2 DMZ!
+          SFX.gate();
+          p.hp = Math.min(p.maxHp, p.hp + 35);
+          loadStage(1);
+          return;
+        } else if (state.stageIdx === 1) {
+          // Ch 2 DMZ -> Cutscene 1: Shot at DMZ & Escorted Back -> Ch 3 Tumen River!
+          state.damageFlashVal = 1.0; ui.damageFlash.style.opacity = '1';
+          SFX.dramaticHit();
+          startCutscene('dmz_captured', () => {
+            p.hp = p.maxHp; p.stamina = p.maxStamina;
+            loadStage(2);
+          });
+          return;
+        } else if (state.stageIdx === 2) {
+          // Ch 3 Tumen River -> Cutscene 2: Intercepted by Chinese Forces & Escorted Back -> Ch 4 Yalu!
+          SFX.sirenFlash();
+          startCutscene('tumen_repatriated', () => {
+            p.hp = p.maxHp; p.stamina = p.maxStamina;
+            loadStage(3);
+          });
+          return;
+        } else if (state.stageIdx === 3) {
+          // Ch 4 Yalu River -> Rush into Express Train -> Cutscene 3: Train to Yunnan -> Ch 5 Laos->Thailand!
+          SFX.trainHorn();
+          startCutscene('yalu_train_yunnan', () => {
+            p.hp = p.maxHp; p.stamina = p.maxStamina;
+            loadStage(4);
+          });
+          return;
+        } else {
+          // Ch 5 Laos -> Entered Thailand! -> Cutscene 4: Sent to South Korea (Freedom Finale)!
+          SFX.ally();
+          startCutscene('thailand_to_seoul', () => {
+            endGame(true);
+          });
+          return;
+        }
+      } else if (state.stageIdx === 0 && state.riverChoice !== 'village') {
         SFX.gate();
         p.hp = Math.min(p.maxHp, p.hp + 30);
         loadStage(1);
@@ -3412,16 +3701,21 @@
 
     const routeName = RIVER_INFO[state.riverChoice].name;
     const isVilMode = state.riverChoice === 'village';
+    const isStoryMode = state.riverChoice === 'story';
     if (victory) {
       SFX.victory();
-      ui.endBadge.textContent = isVilMode ? 'CAMP 14 BREAKOUT COMPLETE' : `NO-HIT ${routeName.toUpperCase()} CROSSING COMPLETE`;
-      ui.endTitle.textContent = 'FREEDOM REACHED!';
-      ui.endSubtitle.textContent = isVilMode
+      ui.endBadge.textContent = isStoryMode
+        ? 'FULL ESCAPE STORY COMPLETE — SOUTH KOREA!'
+        : isVilMode ? 'CAMP 14 BREAKOUT COMPLETE' : `NO-HIT ${routeName.toUpperCase()} CROSSING COMPLETE`;
+      ui.endTitle.textContent = isStoryMode ? 'FREE IN SOUTH KOREA!' : 'FREEDOM REACHED!';
+      ui.endSubtitle.textContent = isStoryMode
+        ? 'You escaped Camp 14, survived being shot at the DMZ, learned from Tumen River repatriation, crossed the Yalu onto the night train to Yunnan, trekked through Laos into Thailand, and flew safely to South Korea!'
+        : isVilMode
         ? 'You scavenged Camp 14 barracks by day, hid through the night curfew, claimed guard weapons, and broke past the electrified fence!'
         : `You escaped Camp 14, armed up from defeated guards, and crossed ${routeName} without getting hit by a single bullet!`;
     } else {
       SFX.gameover();
-      ui.endBadge.textContent = 'CAPTURED AT CAMP 14';
+      ui.endBadge.textContent = `FALLEN IN ${state.zone.meta.name.toUpperCase()}`;
       ui.endTitle.textContent = 'MISSION FAILED';
       ui.endSubtitle.textContent = `You fell in ${state.zone.meta.name}. Knife guards to loot their weapons, hide inside barracks or Tall Grass at night, and use Smoke Bombs.`;
     }
@@ -3474,11 +3768,19 @@
       } else {
         ui.objectiveText.textContent = state.riverChoice === 'village'
           ? 'Perimeter Fence OPEN! Escape North out of Camp 14 to Freedom!'
+          : state.riverChoice === 'story'
+          ? 'Perimeter Fence OPEN! Break out of Camp 14 North and run for THE DMZ!'
           : `Perimeter Fence OPEN! Escape Camp 14 North to ${RIVER_INFO[selectedRiver].name}`;
       }
+    } else if (z.isTropical) {
+      ui.objectiveText.textContent = 'CH 5: Trek through Laos jungle patrols, cross the Mekong bridges & enter the THAILAND BORDER POST!';
+    } else if (state.riverChoice === 'story' && state.stageIdx === 3) {
+      ui.objectiveText.textContent = 'CH 4: Cross the Yalu River untouched & RUSH INTO THE WAITING EXPRESS TRAIN to Yunnan!';
+    } else if (state.riverChoice === 'story' && state.stageIdx === 2) {
+      ui.objectiveText.textContent = 'CH 3: Cross the frozen Tumen River north into China without getting hit!';
     } else {
       ui.objectiveText.textContent = z.isDmzStage
-        ? 'Cross DMZ No-Man\'s-Land (avoid mines & bullets!) to reach the 38th Parallel Freedom Border!'
+        ? 'Cross DMZ No-Man\'s-Land (avoid mines & bullets!) toward the 38th Parallel!'
         : `Cross ${z.riverInfo.name} without getting hit by a bullet & reach the North Shore!`;
     }
 
@@ -3492,8 +3794,9 @@
         : '🌙 NIGHT CURFEW — STEP INSIDE A HOUSE OR TALL GRASS!';
     }
 
-    ui.nohitBanner.classList.toggle('hidden', !z.isRiverStage);
-    if (z.isRiverStage) {
+    const showNoHit = z.isRiverStage && !z.noResetOnHit;
+    ui.nohitBanner.classList.toggle('hidden', !showNoHit);
+    if (showNoHit) {
       ui.nohitText.textContent = state.inRiverCrossing
         ? `${z.riverInfo.name.toUpperCase()} — NO-HIT ACTIVE! DO NOT GET HIT BY A BULLET!`
         : `${z.riverInfo.name.toUpperCase()} AHEAD — CROSS WITHOUT GETTING HIT BY A BULLET!`;
@@ -3849,6 +4152,16 @@
       const swayX = Math.sin(state.time * 2.2 + tg.x * 1.7 + tg.y) * 0.05;
       spriteList.push({ x: tg.x + swayX, y: tg.y, img: SPRITES.tall_grass, scale: 0.78, yOff: 0.16 });
     }
+    if (z.landmark && SPRITES[z.landmark.sprite]) {
+      spriteList.push({
+        x: z.landmark.x, y: z.landmark.y,
+        img: SPRITES[z.landmark.sprite],
+        scale: z.landmark.scale || 1.35,
+        yOff: -0.08,
+        label: z.landmark.label,
+        labelColor: z.landmark.color || '#ffe066',
+      });
+    }
     const scoutVision = hasScoutAlly();
     for (const m of z.mines) {
       if (!m.exploded) {
@@ -4093,8 +4406,8 @@
       }
     }
 
-    // 5. SNOWFALL (Only outdoors!)
-    if (dayF < 0.75 && state.indoorBlend < 0.7) {
+    // 5. SNOWFALL (Only outdoors in winter stages — NOT in tropical Laos/Thailand!)
+    if (dayF < 0.75 && state.indoorBlend < 0.7 && !z.isTropical) {
       ctx.fillStyle = '#e8f3ff';
       const snowVis = (1 - dayF * 0.8) * (1 - state.indoorBlend);
       for (const s of state.snow) {
@@ -5492,15 +5805,478 @@
   }
 
   // =========================================================================
+  // CINEMATIC LIVE-ANIMATED STORY CUTSCENE ENGINE (4 FULL CUTSCENES)
+  // =========================================================================
+  let activeCutscene = null;
+
+  const CUTSCENE_DATA = {
+    dmz_captured: {
+      badge: 'CUTSCENE 1/4',
+      slides: [
+        {
+          scene: 'dmz_shot',
+          loc: 'THE DMZ • 38TH PARALLEL',
+          title: 'AMBUSHED AT THE DMZ!',
+          text: 'Searchlights lock onto you across the barbed wire! A rifle cracks from the concrete ridge — a bullet tears through your shoulder and drops you into the mud!',
+          sfx: 'dramaticHit',
+        },
+        {
+          scene: 'dmz_surround',
+          loc: 'NO-MAN\'S-LAND • NIGHT',
+          title: 'SURROUNDED BY BORDER TROOPS',
+          text: 'Through the smoke and searchlights, heavily armed KPA soldiers rush in around you with blinding flashlights and pull you to your feet.',
+          sfx: 'siren',
+        },
+        {
+          scene: 'dmz_escort',
+          loc: 'ESCORTED BACK NORTH',
+          title: 'DRAGGED BACK INTO NORTH KOREA',
+          text: 'An armored military truck escorts you back north through the snow. You survived the gunshot — now you know the DMZ is impassable. Your next hope is north: the frozen Tumen River into China.',
+          sfx: 'gate',
+        },
+      ],
+    },
+    tumen_repatriated: {
+      badge: 'CUTSCENE 2/4',
+      slides: [
+        {
+          scene: 'tumen_shore',
+          loc: 'CHINESE BANK • TUMEN RIVER',
+          title: 'YOU MADE IT ACROSS TO CHINA...',
+          text: 'Soaked and freezing, you pull yourself onto the snowy Chinese riverbank beyond the Tumen Gorge. For one quiet heartbeat, it feels like you made it...',
+          sfx: 'wind',
+        },
+        {
+          scene: 'china_strobe',
+          loc: 'YANBIAN BORDER • CHINA',
+          title: 'INTERCEPTED BY CHINESE FORCES!',
+          text: 'SUDDENLY red and blue patrol strobes erupt from the frozen pine trees! Chinese border security forces surround you with spotlights and cut off the road.',
+          sfx: 'sirenFlash',
+        },
+        {
+          scene: 'china_escort',
+          loc: 'TUMEN BRIDGE • REPATRIATION',
+          title: 'ESCORTED BACK ACROSS THE BORDER',
+          text: 'Chinese forces escort you back across the steel bridge into North Korea. After everything you have learned, walking near the border is a trap — next time, cross the Yalu River and immediately RUSH onto a night express train!',
+          sfx: 'gate',
+        },
+      ],
+    },
+    yalu_train_yunnan: {
+      badge: 'CUTSCENE 3/4',
+      slides: [
+        {
+          scene: 'yalu_board',
+          loc: 'DANDONG RAILYARD • YALU RIVER',
+          title: 'RUSH ONTO THE NIGHT EXPRESS!',
+          text: 'Steam blasts from steel wheels as the horn bellows! You sprint past the Yalu riverbank and leap through the open door of the moving night train before patrols can react!',
+          sfx: 'trainHorn',
+        },
+        {
+          scene: 'china_express',
+          loc: 'ACROSS CHINA • 3,200 KM SOUTH',
+          title: 'RACING DEEP INTO SOUTHERN CHINA',
+          text: 'Hidden in the sleeper car, the express train thunders south for two days — past frozen northern plains, past Beijing, all the way down toward the warm mountains of Yunnan!',
+          sfx: 'click',
+        },
+        {
+          scene: 'yunnan_arrive',
+          loc: 'YUNNAN PROVINCE • SOUTHERN CHINA',
+          title: 'ARRIVED IN YUNNAN!',
+          text: 'Golden sunrise breaks over the misty green hills of Yunnan! You step off the train with one final journey left: cross the Laos border jungle on foot and enter Thailand!',
+          sfx: 'ally',
+        },
+      ],
+    },
+    thailand_to_seoul: {
+      badge: 'FINALE CUTSCENE 4/4',
+      slides: [
+        {
+          scene: 'thai_welcome',
+          loc: 'THAILAND IMMIGRATION • MEKONG',
+          title: 'SAFE INSIDE THAILAND!',
+          text: 'You step across the Mekong River into the Thailand Border Post! Thai officers lower the gate behind you, give you water and shelter, and process your asylum straight to South Korea.',
+          sfx: 'ally',
+        },
+        {
+          scene: 'seoul_flight',
+          loc: 'BANGKOK ✈ INCHEON • SOUTH KOREA',
+          title: 'SENT TO SOUTH KOREA!',
+          text: 'From Bangkok, you board a silver airliner bound for South Korea. As the jets roar upward through the golden clouds, Camp 14 and every border behind you finally fade away.',
+          sfx: 'jetEngine',
+        },
+        {
+          scene: 'seoul_freedom',
+          loc: 'SEOUL, SOUTH KOREA • FREEDOM!',
+          title: 'WELCOME TO FREEDOM!',
+          text: 'Fireworks bloom above Namsan Seoul Tower and the sparkling Han River. After Camp 14, the DMZ, Tumen, Yalu, Yunnan, Laos, and Thailand — you have finally escaped North Korea!',
+          sfx: 'victory',
+        },
+      ],
+    },
+  };
+
+  function startCutscene(id, onDone) {
+    const data = CUTSCENE_DATA[id];
+    if (!data) { if (onDone) onDone(); return; }
+    mouseDown = false; rightMouseDown = false;
+    exitLock();
+    activeCutscene = {
+      id,
+      badge: data.badge,
+      slides: data.slides,
+      slideIdx: 0,
+      timer: 0,
+      onDone,
+    };
+    ui.hud.classList.add('hidden');
+    ui.crosshair.classList.add('hidden');
+    ui.zoneBanner.classList.add('hidden');
+    ui.waterOverlay.style.opacity = '0';
+    ui.grassOverlay.style.opacity = '0';
+    ui.cutsceneOverlay.classList.remove('hidden');
+    syncCutsceneUI();
+  }
+
+  function syncCutsceneUI() {
+    if (!activeCutscene) return;
+    const sl = activeCutscene.slides[activeCutscene.slideIdx];
+    ui.csBadge.textContent = activeCutscene.badge;
+    ui.csLocation.textContent = sl.loc;
+    ui.csTitle.textContent = sl.title;
+    ui.csText.textContent = sl.text;
+    const isLast = activeCutscene.slideIdx >= activeCutscene.slides.length - 1;
+    ui.btnNextCs.textContent = isLast ? 'CONTINUE TO NEXT CHAPTER →' : 'NEXT SCENE [SPACE / CLICK] →';
+    ui.csDots.innerHTML = activeCutscene.slides.map((_, i) =>
+      `<span class="cs-dot ${i < activeCutscene.slideIdx ? 'done' : i === activeCutscene.slideIdx ? 'active' : ''}"></span>`
+    ).join('');
+    if (sl.sfx && SFX[sl.sfx]) SFX[sl.sfx]();
+  }
+
+  function advanceCutscene() {
+    if (!activeCutscene) return;
+    if (activeCutscene.slideIdx < activeCutscene.slides.length - 1) {
+      activeCutscene.slideIdx++;
+      activeCutscene.timer = 0;
+      syncCutsceneUI();
+    } else {
+      finishCutscene();
+    }
+  }
+
+  function finishCutscene() {
+    if (!activeCutscene) return;
+    const cb = activeCutscene.onDone;
+    activeCutscene = null;
+    ui.cutsceneOverlay.classList.add('hidden');
+    if (state && !state.ended) {
+      ui.hud.classList.remove('hidden');
+      ui.crosshair.classList.remove('hidden');
+    }
+    if (cb) cb();
+    if (state && state.running && !state.ended) requestLock();
+  }
+
+  function renderCutscene(dt) {
+    if (!activeCutscene || !csCtx) return;
+    activeCutscene.timer += dt;
+    const t = activeCutscene.timer;
+    const sl = activeCutscene.slides[activeCutscene.slideIdx];
+    const W = cutsceneCanvas.width, H = cutsceneCanvas.height;
+    const g = csCtx;
+    g.clearRect(0, 0, W, H);
+
+    // Helper: draw stylized 3D-blocky character silhouette on cutscene stage
+    function drawFigure(x, y, s, coat, hat, hasGun = false, facing = 1) {
+      g.save(); g.translate(x, y); g.scale(facing * s, s);
+      g.fillStyle = '#181e26'; g.fillRect(-10, -28, 8, 28); g.fillRect(2, -28, 8, 28);
+      g.fillStyle = coat; g.fillRect(-13, -62, 26, 36);
+      g.fillStyle = '#e0b390'; g.fillRect(-9, -82, 18, 20);
+      g.fillStyle = hat; g.fillRect(-12, -88, 24, 9);
+      if (hasGun) {
+        g.fillStyle = coat; g.fillRect(4, -56, 22, 9);
+        g.fillStyle = '#161b22'; g.fillRect(14, -58, 34, 7);
+      }
+      g.restore();
+    }
+
+    if (sl.scene === 'dmz_shot') {
+      // Dark DMZ sky + barbed wire + sweeping watchtower spotlights + gunshot shock!
+      const bg = g.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#070c14'); bg.addColorStop(0.65, '#182430'); bg.addColorStop(1, '#101514');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      // Sweeping searchlight cones
+      for (let i = 0; i < 2; i++) {
+        const sx = i === 0 ? 220 : 740;
+        const ang = Math.sin(t * 1.4 + i * 2) * 0.45;
+        g.save(); g.translate(sx, 120); g.rotate(ang);
+        const sg = g.createLinearGradient(0, 0, 0, 420);
+        sg.addColorStop(0, 'rgba(255,250,210,0.45)'); sg.addColorStop(1, 'rgba(255,250,210,0)');
+        g.fillStyle = sg; g.beginPath(); g.moveTo(-12, 0); g.lineTo(-140, 420); g.lineTo(140, 420); g.lineTo(12, 0); g.fill();
+        g.restore();
+      }
+      // Watchtowers & barbed wire fence
+      g.fillStyle = '#0d131a'; g.fillRect(202, 105, 36, 210); g.fillRect(722, 105, 36, 210);
+      g.fillRect(0, 315, W, 225);
+      g.strokeStyle = '#3c4957'; g.lineWidth = 3;
+      for (let y = 260; y <= 310; y += 16) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+      // Gunshot muzzle flash & tracer streak + crimson shock!
+      const shotPulse = Math.max(0, 1 - Math.abs(t - 0.55) * 4.5);
+      if (shotPulse > 0) {
+        g.fillStyle = `rgba(255, 240, 160, ${shotPulse.toFixed(2)})`;
+        g.beginPath(); g.arc(738, 130, 42 * shotPulse, 0, Math.PI * 2); g.fill();
+        g.strokeStyle = `rgba(255, 220, 120, ${shotPulse.toFixed(2)})`; g.lineWidth = 4;
+        g.beginPath(); g.moveTo(738, 130); g.lineTo(W * 0.48, H * 0.72); g.stroke();
+      }
+      // Red impact flash & collapsing camera tilt
+      const redA = clamp(Math.exp(-Math.max(0, t - 0.45) * 1.6) * 0.65 + 0.14, 0, 0.75);
+      g.fillStyle = `rgba(180, 16, 28, ${redA.toFixed(2)})`; g.fillRect(0, 0, W, H);
+
+    } else if (sl.scene === 'dmz_surround') {
+      const bg = g.createRadialGradient(W / 2, H * 0.45, 40, W / 2, H * 0.5, 520);
+      bg.addColorStop(0, '#2a3642'); bg.addColorStop(1, '#05080d');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#141918'; g.fillRect(0, 385, W, 160);
+      // 3 KPA soldiers closing in around fallen player POV
+      const stepIn = Math.min(1, t * 0.45);
+      drawFigure(210 + stepIn * 95, 445, 2.2, '#3d4f3b', '#2b3a29', true, 1);
+      drawFigure(480, 425, 2.5, '#354052', '#232b36', true, 1);
+      drawFigure(750 - stepIn * 95, 445, 2.2, '#4d272e', '#1d232b', true, -1);
+      // Glaring flashlight flares
+      for (const fx of [355, 495, 605]) {
+        const fg = g.createRadialGradient(fx, 310, 4, fx, 310, 85);
+        fg.addColorStop(0, 'rgba(255,252,225,0.85)'); fg.addColorStop(1, 'rgba(255,252,225,0)');
+        g.fillStyle = fg; g.beginPath(); g.arc(fx, 310, 85, 0, Math.PI * 2); g.fill();
+      }
+
+    } else if (sl.scene === 'dmz_escort') {
+      g.fillStyle = '#0a101a'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#1b242f'; g.fillRect(0, 360, W, 180);
+      // Armored military truck driving back left-to-right through snow
+      const tx = ((t * 140) % (W + 360)) - 220;
+      g.fillStyle = '#2d3b2c'; g.fillRect(tx, 250, 210, 105); g.fillRect(tx + 210, 285, 72, 70);
+      g.fillStyle = '#ffd166'; g.fillRect(tx + 225, 296, 42, 24);
+      // Headlight beam
+      const hb = g.createLinearGradient(tx + 282, 330, tx + 480, 350);
+      hb.addColorStop(0, 'rgba(255,245,190,0.65)'); hb.addColorStop(1, 'rgba(255,245,190,0)');
+      g.fillStyle = hb; g.beginPath(); g.moveTo(tx + 282, 322); g.lineTo(tx + 490, 275); g.lineTo(tx + 490, 390); g.lineTo(tx + 282, 344); g.fill();
+      g.fillStyle = '#12161c';
+      for (const wx of [tx + 44, tx + 165, tx + 245]) { g.beginPath(); g.arc(wx, 362, 26, 0, Math.PI * 2); g.fill(); }
+      // Falling snow
+      g.fillStyle = 'rgba(225,240,255,0.7)';
+      for (let i = 0; i < 65; i++) {
+        const sx = (i * 97 + t * 80) % W, sy = (i * 63 + t * 120) % H;
+        g.fillRect(sx, sy, 3, 3);
+      }
+
+    } else if (sl.scene === 'tumen_shore') {
+      const bg = g.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#0a1628'); bg.addColorStop(0.55, '#1d3652'); bg.addColorStop(1, '#c8d8e8');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      // Moon & snowy pine treeline on Chinese bank
+      g.fillStyle = '#eaf4ff'; g.beginPath(); g.arc(760, 105, 34, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#17362b';
+      for (let x = 40; x < W; x += 74) {
+        g.beginPath(); g.moveTo(x, 195); g.lineTo(x - 36, 335); g.lineTo(x + 36, 335); g.closePath(); g.fill();
+      }
+      // Frozen Tumen River behind + snowy shore
+      g.fillStyle = '#254a6b'; g.fillRect(0, 385, W, 155);
+      g.fillStyle = '#dce8f5'; g.fillRect(0, 315, W, 80);
+      drawFigure(260 + Math.min(220, t * 65), 375, 1.45, '#3b526e', '#262e38', false, 1);
+
+    } else if (sl.scene === 'china_strobe') {
+      g.fillStyle = '#080e18'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#cad8e6'; g.fillRect(0, 355, W, 185);
+      // Alternating RED / BLUE border police strobe lights!
+      const redOn = Math.floor(t * 7) % 2 === 0;
+      const g1 = g.createRadialGradient(260, 210, 12, 260, 210, 340);
+      g1.addColorStop(0, redOn ? 'rgba(255,40,60,0.85)' : 'rgba(40,120,255,0.2)');
+      g1.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = g1; g.fillRect(0, 0, W, H);
+      const g2 = g.createRadialGradient(700, 210, 12, 700, 210, 340);
+      g2.addColorStop(0, !redOn ? 'rgba(45,135,255,0.88)' : 'rgba(255,40,60,0.2)');
+      g2.addColorStop(1, 'rgba(0,0,0,0)');
+      g.fillStyle = g2; g.fillRect(0, 0, W, H);
+      // Chinese border patrol officers surrounding you
+      drawFigure(240, 420, 2.0, '#22382b', '#1b2b21', true, 1);
+      drawFigure(480, 405, 1.5, '#3b526e', '#262e38', false, 1);
+      drawFigure(720, 420, 2.0, '#22382b', '#1b2b21', true, -1);
+
+    } else if (sl.scene === 'china_escort') {
+      g.fillStyle = '#0c1522'; g.fillRect(0, 0, W, H);
+      // Steel Tumen Bridge trusses
+      g.strokeStyle = '#4c5c70'; g.lineWidth = 6;
+      g.beginPath(); g.moveTo(0, 350); g.lineTo(W, 350); g.moveTo(0, 225); g.lineTo(W, 225); g.stroke();
+      for (let x = 0; x < W; x += 95) {
+        g.beginPath(); g.moveTo(x, 350); g.lineTo(x + 48, 225); g.lineTo(x + 95, 350); g.stroke();
+      }
+      g.fillStyle = '#1b3a59'; g.fillRect(0, 395, W, 145);
+      // Police convoy van rolling across bridge back south
+      const vx = W - ((t * 165) % (W + 300));
+      g.fillStyle = '#e2eaf2'; g.fillRect(vx, 275, 190, 72);
+      g.fillStyle = '#1f4f99'; g.fillRect(vx, 312, 190, 18);
+      g.fillStyle = (Math.floor(t * 8) % 2 === 0) ? '#ff2a3c' : '#3a86ff';
+      g.fillRect(vx + 78, 263, 34, 12);
+      g.fillStyle = '#141920';
+      g.beginPath(); g.arc(vx + 40, 350, 20, 0, Math.PI * 2); g.arc(vx + 150, 350, 20, 0, Math.PI * 2); g.fill();
+
+    } else if (sl.scene === 'yalu_board') {
+      const bg = g.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#09111f'); bg.addColorStop(1, '#1a2738');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#252d38'; g.fillRect(0, 395, W, 145);
+      // Massive Express Train pulling out with blazing golden headlight & steam!
+      const shift = Math.sin(t * 2) * 4;
+      g.fillStyle = '#1e3d32'; g.fillRect(180 + shift, 165, 680, 225);
+      g.fillStyle = '#ffd166'; g.fillRect(180 + shift, 310, 680, 16);
+      // Warm glowing passenger windows & open boarding door
+      for (let wx = 240; wx < 820; wx += 95) {
+        g.fillStyle = '#ffec99'; g.fillRect(wx + shift, 210, 60, 48);
+      }
+      g.fillStyle = '#fff5c2'; g.fillRect(320 + shift, 210, 46, 175); // Open door!
+      // Billowing steam puffs
+      for (let i = 0; i < 8; i++) {
+        const px = 210 + ((t * 95 + i * 70) % 520), py = 145 - Math.sin(t * 2 + i) * 28;
+        g.fillStyle = 'rgba(220,235,248,0.28)'; g.beginPath(); g.arc(px, py, 34 + (i % 3) * 14, 0, Math.PI * 2); g.fill();
+      }
+      // Player sprinting up into the open train door!
+      drawFigure(120 + Math.min(210, t * 125), 420 - Math.min(35, t * 20), 1.65, '#3b526e', '#262e38', false, 1);
+
+    } else if (sl.scene === 'china_express') {
+      const bg = g.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#070f1e'); bg.addColorStop(0.6, '#152a45'); bg.addColorStop(1, '#18242e');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      // Speeding mountain silhouettes
+      g.fillStyle = '#0f1d2e';
+      for (let i = 0; i < 6; i++) {
+        const mx = ((i * 240 - t * 180) % (W + 300) + (W + 300)) % (W + 300) - 150;
+        g.beginPath(); g.moveTo(mx, 365); g.lineTo(mx + 130, 175); g.lineTo(mx + 260, 365); g.closePath(); g.fill();
+      }
+      // Glowing stylized route map banner in upper sky: YALU -> BEIJING -> YUNNAN!
+      const prog = clamp(t / 3.8, 0, 1);
+      g.strokeStyle = 'rgba(255,210,102,0.35)'; g.lineWidth = 4; g.setLineDash([8, 8]);
+      g.beginPath(); g.moveTo(180, 95); g.quadraticCurveTo(480, 65, 780, 130); g.stroke(); g.setLineDash([]);
+      g.strokeStyle = '#ff4d5a'; g.lineWidth = 4;
+      g.beginPath(); g.moveTo(180, 95); g.lineTo(lerp(180, 780, prog), lerp(95, 130, prog)); g.stroke();
+      g.fillStyle = '#ffe08a'; g.font = '800 14px Segoe UI, sans-serif'; g.textAlign = 'center';
+      g.fillText('YALU RIVER', 180, 75); g.fillText('BEIJING', 480, 62); g.fillText('YUNNAN (CHINA)', 780, 110);
+      // Racing express train cars + golden windows + wheel sparks!
+      g.fillStyle = '#1b3a30'; g.fillRect(80, 300, 800, 75);
+      g.fillStyle = '#ffd166'; g.fillRect(80, 352, 800, 8);
+      for (let wx = 110; wx < 840; wx += 56) { g.fillStyle = '#fff0a6'; g.fillRect(wx, 316, 34, 24); }
+      g.fillStyle = '#ff9f43';
+      for (let i = 0; i < 16; i++) {
+        const spx = 120 + ((i * 55 - t * 420) % 720 + 720) % 720;
+        g.fillRect(spx, 376 + (i % 3) * 4, 14, 3);
+      }
+
+    } else if (sl.scene === 'yunnan_arrive') {
+      // Warm tropical sunrise over lush emerald terraced Yunnan hills!
+      const bg = g.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#ff9f5a'); bg.addColorStop(0.45, '#ffd485'); bg.addColorStop(1, '#265c3e');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#fff7d6'; g.beginPath(); g.arc(480, 195, 68, 0, Math.PI * 2); g.fill();
+      // Layered lush misty mountains
+      g.fillStyle = '#2d6e49'; g.beginPath(); g.moveTo(0, 330); g.quadraticCurveTo(250, 210, 520, 320); g.quadraticCurveTo(760, 220, W, 310); g.lineTo(W, H); g.lineTo(0, H); g.fill();
+      g.fillStyle = '#1d4d32'; g.beginPath(); g.moveTo(0, 405); g.quadraticCurveTo(320, 300, 640, 390); g.quadraticCurveTo(820, 340, W, 395); g.lineTo(W, H); g.lineTo(0, H); g.fill();
+      // Southern trail sign: "LAOS -> THAILAND"
+      g.fillStyle = '#5c3c22'; g.fillRect(670, 330, 12, 120); g.fillRect(610, 342, 150, 44);
+      g.fillStyle = '#fff6d6'; g.font = '900 13px Segoe UI, sans-serif'; g.textAlign = 'center';
+      g.fillText('LAOS → THAILAND', 685, 369);
+      drawFigure(340, 455, 1.75, '#3b526e', '#262e38', false, 1);
+      drawFigure(470, 455, 1.75, '#6b4b32', '#d4ae6a', false, -1);
+
+    } else if (sl.scene === 'thai_welcome') {
+      // Bright sunny Thailand Border Gate with waving Thai Flag!
+      const bg = g.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#4ca6e8'); bg.addColorStop(0.6, '#b8e0f7'); bg.addColorStop(1, '#3a7a47');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#3d4752'; g.fillRect(0, 390, W, 150);
+      // Grand Border Archway + Thailand Flag Banner (Red-White-Blue-White-Red)
+      g.fillStyle = '#e8eef5'; g.fillRect(250, 130, 36, 270); g.fillRect(674, 130, 36, 270);
+      const colors = ['#d92638', '#ffffff', '#1c3a8a', '#1c3a8a', '#ffffff', '#d92638'];
+      colors.forEach((col, i) => { g.fillStyle = col; g.fillRect(240, 95 + i * 11, 480, 12); });
+      g.fillStyle = '#ffd166'; g.font = '900 22px Segoe UI, sans-serif'; g.textAlign = 'center';
+      g.fillText('THAILAND IMMIGRATION — SAFE ZONE', W / 2, 195);
+      drawFigure(380 + Math.min(80, t * 40), 435, 1.75, '#3b526e', '#262e38', false, 1);
+      drawFigure(560, 435, 1.8, '#2b4a78', '#1c3152', false, -1);
+
+    } else if (sl.scene === 'seoul_flight') {
+      // Golden Sunset Airport Takeoff -> South Korea!
+      const bg = g.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#1e3c72'); bg.addColorStop(0.5, '#f2994a'); bg.addColorStop(1, '#ffd89b');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      // Glowing clouds & climbing Korean airliner!
+      const px = lerp(120, 820, clamp(t / 4.2, 0, 1));
+      const py = lerp(395, 125, clamp(t / 4.2, 0, 1));
+      g.strokeStyle = 'rgba(255,255,255,0.55)'; g.lineWidth = 4; g.setLineDash([10, 8]);
+      g.beginPath(); g.moveTo(90, 410); g.lineTo(px, py); g.stroke(); g.setLineDash([]);
+      g.save(); g.translate(px, py); g.rotate(-0.32);
+      g.fillStyle = '#eef5fc'; g.beginPath(); g.ellipse(0, 0, 56, 13, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#2b70c9'; g.fillRect(-52, -26, 22, 20); // Tail fin
+      g.fillStyle = '#d4e2f0'; g.beginPath(); g.moveTo(-12, 4); g.lineTo(-36, 36); g.lineTo(14, 8); g.fill();
+      g.restore();
+      g.fillStyle = '#fff5d6'; g.font = '900 20px Segoe UI, sans-serif'; g.textAlign = 'center';
+      g.fillText('BANGKOK, THAILAND  ✈  INCHEON, SOUTH KOREA', W / 2, 485);
+
+    } else {
+      // Grand Finale: Sparkling Seoul Night Skyline + Namsan Tower + Fireworks!
+      const bg = g.createLinearGradient(0, 0, 0, H);
+      bg.addColorStop(0, '#070d1f'); bg.addColorStop(0.62, '#142347'); bg.addColorStop(1, '#091426');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      // Bursting celebration fireworks!
+      const fws = [[220, 130, '#ffd166'], [480, 95, '#5ef2a5'], [740, 140, '#ff6b81'], [340, 185, '#7ee8ff'], [620, 175, '#ffe066']];
+      fws.forEach(([fx, fy, col], idx) => {
+        const phase = (t * 0.9 + idx * 0.37) % 1.4;
+        const rad = phase * 68;
+        const alpha = clamp(1 - phase / 1.35, 0, 1);
+        g.strokeStyle = col; g.globalAlpha = alpha; g.lineWidth = 2.4;
+        for (let k = 0; k < 12; k++) {
+          const a = (k / 12) * Math.PI * 2;
+          g.beginPath();
+          g.moveTo(fx + Math.cos(a) * rad * 0.35, fy + Math.sin(a) * rad * 0.35);
+          g.lineTo(fx + Math.cos(a) * rad, fy + Math.sin(a) * rad);
+          g.stroke();
+        }
+      });
+      g.globalAlpha = 1;
+      // Namsan Seoul Tower + City Skyline + Han River Reflections!
+      g.fillStyle = '#111b33';
+      const bldgs = [[40, 260, 70], [120, 220, 62], [195, 275, 80], [290, 210, 66], [370, 250, 74], [550, 235, 72], [635, 200, 68], [715, 255, 82], [810, 225, 95]];
+      bldgs.forEach(([bx, by, bw]) => {
+        g.fillStyle = '#101a30'; g.fillRect(bx, by, bw, 400 - by);
+        g.fillStyle = 'rgba(255,225,130,0.55)';
+        for (let wy = by + 12; wy < 385; wy += 18) {
+          for (let wx = bx + 10; wx < bx + bw - 12; wx += 14) g.fillRect(wx, wy, 6, 9);
+        }
+      });
+      // Namsan Tower centerpiece
+      g.fillStyle = '#1a2742'; g.fillRect(472, 165, 16, 235);
+      g.fillStyle = '#7ee8ff'; g.fillRect(452, 185, 56, 24);
+      g.fillStyle = '#ff5a69'; g.fillRect(478, 120, 4, 48);
+      // Sparkling Han River
+      g.fillStyle = '#0c1c36'; g.fillRect(0, 400, W, 140);
+      g.fillStyle = 'rgba(255,215,110,0.35)';
+      for (let i = 0; i < 45; i++) {
+        g.fillRect((i * 53 + Math.sin(t * 2 + i) * 18) % W, 412 + (i % 6) * 20, 24, 3);
+      }
+      g.fillStyle = '#ffe899'; g.font = '900 26px Segoe UI, sans-serif'; g.textAlign = 'center';
+      g.fillText('SEOUL, SOUTH KOREA — FREE AT LAST!', W / 2, 478);
+    }
+  }
+
+  // =========================================================================
   // ROUTE SELECTOR & INPUT EVENTS
   // =========================================================================
   function pickRiver(river) {
     selectedRiver = river;
+    if (ui.routeStory) ui.routeStory.classList.toggle('selected', river === 'story');
     ui.routeYalu.classList.toggle('selected', river === 'yalu');
     ui.routeTumen.classList.toggle('selected', river === 'tumen');
     ui.routeDmz.classList.toggle('selected', river === 'dmz');
     ui.routeVillage.classList.toggle('selected', river === 'village');
     const btnLabels = {
+      story: 'START FULL STORY CAMPAIGN (CAMP 14 → SOUTH KOREA)',
       yalu: 'START CAMP 14 ESCAPE (YALU ROUTE)',
       tumen: 'START CAMP 14 ESCAPE (TUMEN ROUTE)',
       dmz: 'START CAMP 14 ESCAPE (DMZ ROUTE)',
@@ -5508,10 +6284,14 @@
     };
     ui.btnStart.textContent = btnLabels[river];
   }
+  if (ui.routeStory) ui.routeStory.addEventListener('click', () => pickRiver('story'));
   ui.routeYalu.addEventListener('click', () => pickRiver('yalu'));
   ui.routeTumen.addEventListener('click', () => pickRiver('tumen'));
   ui.routeDmz.addEventListener('click', () => pickRiver('dmz'));
   ui.routeVillage.addEventListener('click', () => pickRiver('village'));
+  if (ui.btnNextCs) ui.btnNextCs.addEventListener('click', advanceCutscene);
+  if (ui.btnSkipCs) ui.btnSkipCs.addEventListener('click', finishCutscene);
+  if (cutsceneCanvas) cutsceneCanvas.addEventListener('click', advanceCutscene);
 
   document.addEventListener('pointerlockchange', () => {
     pointerLocked = document.pointerLockElement === canvas;
@@ -5519,7 +6299,7 @@
   });
 
   window.addEventListener('mousemove', (e) => {
-    if (!state || !state.running || state.paused || state.shopOpen || state.cardsOpen || state.ended) return;
+    if (!state || !state.running || state.paused || state.shopOpen || state.cardsOpen || state.ended || activeCutscene) return;
     if (pointerLocked) {
       state.player.angle = normAngle(state.player.angle + e.movementX * 0.0028);
       state.player.pitch = clamp(state.player.pitch - e.movementY * 0.35, -85, 85);
@@ -5547,6 +6327,11 @@
 
   window.addEventListener('keydown', (e) => {
     keys[e.code] = true;
+    if (activeCutscene) {
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); advanceCutscene(); }
+      else if (e.code === 'Escape') { finishCutscene(); }
+      return;
+    }
     if (!state || !state.running) return;
     if (e.code === 'Digit1') selectWeapon(0);
     else if (e.code === 'Digit2') selectWeapon(1);
@@ -5609,8 +6394,12 @@
   function loop(now) {
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
-    update(dt);
-    render3D();
+    if (activeCutscene) {
+      renderCutscene(dt);
+    } else {
+      update(dt);
+      render3D();
+    }
     requestAnimationFrame(loop);
   }
   requestAnimationFrame(loop);

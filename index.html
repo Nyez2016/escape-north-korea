@@ -178,11 +178,19 @@
         <h1>ESCAPE NORTH KOREA</h1>
         <p class="subtitle">Start inside <strong>Camp 14</strong> during daytime while guards hold fire. Search <strong>enterable barracks</strong> for supplies, hide indoors or in <strong>Tall Grass</strong> at night, claim <strong>weapons dropped by guards</strong>, and break out along your chosen route!</p>
 
-        <!-- Escape Route Selector (Each Village Unique by Name, Size & Date!) -->
+        <!-- Escape Route Selector (Full 5-Chapter Story Campaign + Individual Routes!) -->
         <div class="route-section">
-          <div class="route-heading">CHOOSE YOUR ESCAPE ROUTE (UNIQUE VILLAGES BY NAME, SIZE &amp; DATE)</div>
+          <div class="route-heading">CHOOSE STORY CAMPAIGN OR FREE-PLAY ROUTE</div>
           <div class="route-grid">
-            <div class="route-card selected" id="route-yalu" data-river="yalu">
+            <div class="route-card route-story selected" id="route-story" data-river="story">
+              <div class="route-top">
+                <span class="route-name">🎬 FULL STORY CAMPAIGN (5 CHAPTERS • 4 CUTSCENES)</span>
+                <span class="route-tag">RECOMMENDED</span>
+              </div>
+              <div class="route-desc"><strong>Camp 14</strong> → <strong>DMZ Ambush</strong> (Shot &amp; Escorted Back) → <strong>Tumen River</strong> (Chinese Repatriation) → <strong>Yalu River &amp; Night Train to Yunnan</strong> → <strong>Cross Laos into Thailand</strong> → <strong>Flight to South Korea!</strong></div>
+              <div class="route-stats">Mode: <strong>Full Journey</strong> • Animated Cutscenes: <strong>4</strong> • Final Destination: <strong>Seoul, South Korea</strong></div>
+            </div>
+            <div class="route-card" id="route-yalu" data-river="yalu">
               <div class="route-top">
                 <span class="route-name">🌊 YALU RIVER</span>
                 <span class="route-tag">NOV 14, 1998</span>
@@ -231,7 +239,7 @@
           <div><kbd>B</kbd> Broker Shop</div>
         </div>
 
-        <button id="btn-start" class="btn-primary">START CAMP 14 ESCAPE (YALU ROUTE)</button>
+        <button id="btn-start" class="btn-primary">START FULL STORY CAMPAIGN (CAMP 14 → SOUTH KOREA)</button>
       </div>
     </div>
 
@@ -293,6 +301,28 @@
         <div class="btn-row">
           <button id="btn-resume" class="btn-primary">RESUME</button>
           <button id="btn-restart-pause" class="btn-secondary">CHANGE RIVER / RESTART</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- CINEMATIC ANIMATED STORY CUTSCENE OVERLAY -->
+    <div id="cutscene-overlay" class="hidden">
+      <div class="cs-letterbox cs-top">
+        <div class="cs-header-left">
+          <span id="cs-badge" class="cs-badge">CUTSCENE</span>
+          <span id="cs-location" class="cs-location">DMZ • 38TH PARALLEL</span>
+        </div>
+        <button id="btn-skip-cs" class="cs-skip-btn">SKIP CUTSCENE ⏭</button>
+      </div>
+      <div class="cs-stage">
+        <canvas id="cutsceneCanvas" width="960" height="540"></canvas>
+      </div>
+      <div class="cs-letterbox cs-bottom">
+        <div id="cs-title" class="cs-title">SHOT AT THE DMZ</div>
+        <p id="cs-text" class="cs-text"></p>
+        <div class="cs-footer-row">
+          <div id="cs-dots" class="cs-dots"></div>
+          <button id="btn-next-cs" class="cs-next-btn">CONTINUE [SPACE / CLICK] →</button>
         </div>
       </div>
     </div>
