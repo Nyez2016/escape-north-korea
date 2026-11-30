@@ -3956,11 +3956,14 @@
     }
 
     // -----------------------------------------------------------------------
-    // PLAYER LOOK, MOVEMENT & REALISTIC RIVER SWIMMING
+    // PLAYER FREE 360° + FULL VERTICAL LOOK, MOVEMENT & REALISTIC RIVER SWIMMING
     // -----------------------------------------------------------------------
     const turnSpeed = 2.35;
+    const pitchSpeed = 1.45;
     if (keys['ArrowLeft']) p.angle -= turnSpeed * dt;
     if (keys['ArrowRight']) p.angle += turnSpeed * dt;
+    if (keys['ArrowUp']) p.pitch = clamp(p.pitch + pitchSpeed * dt, -0.78, 0.78);
+    if (keys['ArrowDown']) p.pitch = clamp(p.pitch - pitchSpeed * dt, -0.78, 0.78);
     p.angle = normAngle(p.angle);
 
     p.inWater = (z.isRiverStage && floorCell === 6);
@@ -3968,8 +3971,8 @@
     ui.waterOverlay.style.opacity = (state.waterSink * 0.95).toFixed(2);
 
     let fwd = 0, strafe = 0;
-    if (keys['KeyW'] || keys['ArrowUp']) fwd += 1;
-    if (keys['KeyS'] || keys['ArrowDown']) fwd -= 1;
+    if (keys['KeyW']) fwd += 1;
+    if (keys['KeyS']) fwd -= 1;
     if (keys['KeyD']) strafe += 1;
     if (keys['KeyA']) strafe -= 1;
 
@@ -5013,46 +5016,51 @@
     const sunsetAmt = clamp(1 - Math.abs(dayF - 0.48) * 2.4, 0, 1);
     const waveBob = state.waterSink * Math.sin(state.time * 3.5) * 6;
     const breathBob = Math.sin(state.time * 1.7) * 1.6 * (1 - state.adsBlend * 0.6);
-    const horizon = Math.floor(H * (0.5 + state.waterSink * 0.08) + p.pitch + state.pitchKick + Math.sin(state.bobPhase) * 4.2 * state.bobAmp + waveBob + breathBob);
+    const horizon = Math.floor(H * (0.5 + state.waterSink * 0.08 + p.pitch) + state.pitchKick + Math.sin(state.bobPhase) * 4.2 * state.bobAmp + waveBob + breathBob);
 
-    // 1. SKYBOX (OR COZY TIMBER CEILING WHEN INDOORS!)
+    // 1. SKYBOX (FULL VERTICAL FREELOOK — OR COZY TIMBER CEILING WHEN INDOORS!)
     const skyTopNight = [6, 12, 24], skyTopDay = [56, 114, 178];
     const skyHorNight = [20, 36, 58], skyHorDay = [174, 208, 232], skyHorSunset = [212, 118, 68];
     let horRGB = [lerp(skyHorNight[0], skyHorDay[0], dayF), lerp(skyHorNight[1], skyHorDay[1], dayF), lerp(skyHorNight[2], skyHorDay[2], dayF)];
     if (sunsetAmt > 0) horRGB = horRGB.map((v, i) => lerp(v, skyHorSunset[i], sunsetAmt * 0.72));
 
-    const skyGrad = ctx.createLinearGradient(0, 0, 0, Math.max(10, horizon));
-    skyGrad.addColorStop(0, lerpRGB(skyTopNight, skyTopDay, dayF));
-    skyGrad.addColorStop(1, `rgb(${Math.round(horRGB[0])},${Math.round(horRGB[1])},${Math.round(horRGB[2])})`);
-    ctx.fillStyle = skyGrad;
-    ctx.fillRect(0, 0, W, Math.max(0, horizon + 4));
+    if (horizon > -4) {
+      const skyTopY = Math.min(0, horizon - H * 0.95);
+      const skyGrad = ctx.createLinearGradient(0, skyTopY, 0, Math.max(skyTopY + 10, horizon));
+      skyGrad.addColorStop(0, lerpRGB(skyTopNight, skyTopDay, dayF));
+      skyGrad.addColorStop(1, `rgb(${Math.round(horRGB[0])},${Math.round(horRGB[1])},${Math.round(horRGB[2])})`);
+      ctx.fillStyle = skyGrad;
+      ctx.fillRect(0, 0, W, Math.min(H, horizon + 4));
+    }
 
-    if (dayF > 0.15 && state.indoorBlend < 0.85) {
+    if (dayF > 0.15 && state.indoorBlend < 0.85 && horizon > -4) {
       ctx.fillStyle = `rgba(245, 250, 255, ${(dayF * 0.35 * (1 - state.indoorBlend)).toFixed(2)})`;
       for (const cl of CLOUDS) {
         const rel = normAngle((cl.ang + state.time * 0.008) - p.angle);
         if (Math.abs(rel) < FOV * 0.75) {
-          const cx = (0.5 + rel / FOV) * W, cy = cl.yFrac * H + p.pitch * 0.3;
-          if (cy < horizon - 18) { ctx.beginPath(); ctx.ellipse(cx, cy, cl.w * 0.5, cl.h * 0.5, 0, 0, Math.PI * 2); ctx.fill(); }
+          const cx = (0.5 + rel / FOV) * W, cy = horizon - (0.50 - cl.yFrac) * H * 1.15;
+          if (cy > -60 && cy < Math.min(H + 40, horizon - 18)) { ctx.beginPath(); ctx.ellipse(cx, cy, cl.w * 0.5, cl.h * 0.5, 0, 0, Math.PI * 2); ctx.fill(); }
         }
       }
       const sunRel = normAngle(-Math.PI * 0.65 - p.angle);
       if (Math.abs(sunRel) < FOV * 0.7) {
         const sx = (0.5 + sunRel / FOV) * W, sy = horizon - H * (0.04 + dayF * 0.28);
-        ctx.fillStyle = sunsetAmt > 0.3 ? 'rgba(255, 165, 80, 0.35)' : 'rgba(255, 245, 200, 0.35)';
-        ctx.beginPath(); ctx.arc(sx, sy, 44, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = sunsetAmt > 0.3 ? '#ffb866' : '#fff7d6';
-        ctx.beginPath(); ctx.arc(sx, sy, 20, 0, Math.PI * 2); ctx.fill();
+        if (sy > -60 && sy < H + 60) {
+          ctx.fillStyle = sunsetAmt > 0.3 ? 'rgba(255, 165, 80, 0.35)' : 'rgba(255, 245, 200, 0.35)';
+          ctx.beginPath(); ctx.arc(sx, sy, 44, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = sunsetAmt > 0.3 ? '#ffb866' : '#fff7d6';
+          ctx.beginPath(); ctx.arc(sx, sy, 20, 0, Math.PI * 2); ctx.fill();
+        }
       }
     }
 
-    if (dayF < 0.65 && state.indoorBlend < 0.85) {
+    if (dayF < 0.65 && state.indoorBlend < 0.85 && horizon > -4) {
       const nightA = clamp(1 - dayF / 0.65, 0, 1) * (1 - state.indoorBlend);
       for (const st of SKY_STARS) {
         const rel = normAngle(st.ang - p.angle);
         if (Math.abs(rel) < FOV * 0.65) {
-          const sx = (0.5 + rel / FOV) * W, sy = st.yFrac * H + p.pitch * 0.35;
-          if (sy > 0 && sy < horizon - 12) {
+          const sx = (0.5 + rel / FOV) * W, sy = horizon - (0.52 - st.yFrac) * H * 1.3;
+          if (sy > 0 && sy < Math.min(H, horizon - 12)) {
             ctx.fillStyle = `rgba(225, 240, 255, ${(nightA * (0.45 + Math.sin(state.time * 2 + st.twinkle) * 0.3)).toFixed(2)})`;
             ctx.fillRect(sx, sy, st.size, st.size);
           }
@@ -5061,35 +5069,44 @@
       const moonRel = normAngle(-Math.PI / 2 - p.angle);
       if (Math.abs(moonRel) < FOV * 0.65) {
         const mx = (0.5 + moonRel / FOV) * W, my = horizon - H * 0.28;
-        ctx.save(); ctx.globalAlpha = nightA;
-        ctx.fillStyle = 'rgba(225, 240, 255, 0.16)'; ctx.beginPath(); ctx.arc(mx, my, 38, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#e8f3ff'; ctx.beginPath(); ctx.arc(mx, my, 18, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = lerpRGB(skyTopNight, skyTopDay, dayF); ctx.beginPath(); ctx.arc(mx + 6, my - 3, 15, 0, Math.PI * 2); ctx.fill();
-        ctx.restore();
+        if (my > -50 && my < H + 50) {
+          ctx.save(); ctx.globalAlpha = nightA;
+          ctx.fillStyle = 'rgba(225, 240, 255, 0.16)'; ctx.beginPath(); ctx.arc(mx, my, 38, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#e8f3ff'; ctx.beginPath(); ctx.arc(mx, my, 18, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = lerpRGB(skyTopNight, skyTopDay, dayF); ctx.beginPath(); ctx.arc(mx + 6, my - 3, 15, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
       }
     }
 
     // Distant Mountains
-    ctx.fillStyle = lerpRGB([13, 21, 34], [92, 118, 145], dayF);
-    ctx.beginPath(); ctx.moveTo(0, horizon + 2);
-    for (let x = 0; x <= W; x += 24) {
-      const rayA = p.angle - FOV / 2 + (x / W) * FOV;
-      ctx.lineTo(x, horizon - (24 + Math.sin(rayA * 3.0) * 15 + Math.cos(rayA * 7.0) * 10 + Math.sin(rayA * 13.0) * 4));
+    if (horizon > -80 && horizon < H + 80) {
+      ctx.fillStyle = lerpRGB([13, 21, 34], [92, 118, 145], dayF);
+      ctx.beginPath(); ctx.moveTo(0, horizon + 2);
+      for (let x = 0; x <= W; x += 24) {
+        const rayA = p.angle - FOV / 2 + (x / W) * FOV;
+        ctx.lineTo(x, horizon - (24 + Math.sin(rayA * 3.0) * 15 + Math.cos(rayA * 7.0) * 10 + Math.sin(rayA * 13.0) * 4));
+      }
+      ctx.lineTo(W, horizon + 2); ctx.closePath(); ctx.fill();
     }
-    ctx.lineTo(W, horizon + 2); ctx.closePath(); ctx.fill();
 
     // Cozy Indoor Timber Roof Ceiling when inside an enterable house!
-    if (state.indoorBlend > 0.02) {
+    if (state.indoorBlend > 0.02 && horizon > 0) {
       ctx.save();
       ctx.globalAlpha = state.indoorBlend;
-      const ceilGrad = ctx.createLinearGradient(0, 0, 0, Math.max(10, horizon));
+      const ceilTop = Math.min(0, horizon - H * 0.85);
+      const ceilGrad = ctx.createLinearGradient(0, ceilTop, 0, Math.max(ceilTop + 10, horizon));
       ceilGrad.addColorStop(0, '#1e1610');
       ceilGrad.addColorStop(1, '#3b2c20');
       ctx.fillStyle = ceilGrad;
-      ctx.fillRect(0, 0, W, Math.max(0, horizon));
-      // Warm overhead timber rafters
+      ctx.fillRect(0, 0, W, Math.min(H, horizon));
+      // Warm overhead timber rafters anchored to horizon for full upward freelook
       ctx.fillStyle = 'rgba(20, 13, 8, 0.45)';
-      for (let ry = 18; ry < horizon; ry += 34) ctx.fillRect(0, ry, W, 6);
+      for (let i = 1; i <= 26; i++) {
+        const ry = horizon - i * 38;
+        if (ry < -8) break;
+        if (ry <= H) ctx.fillRect(0, ry, W, 6);
+      }
       ctx.restore();
     }
 
@@ -7730,18 +7747,36 @@
   if (ui.btnSkipCs) ui.btnSkipCs.addEventListener('click', finishCutscene);
   if (cutsceneCanvas) cutsceneCanvas.addEventListener('click', advanceCutscene);
 
+  let lastMouseX = null, lastMouseY = null;
+
   document.addEventListener('pointerlockchange', () => {
     pointerLocked = document.pointerLockElement === canvas;
+    lastMouseX = null; lastMouseY = null;
     if (state) updateHUD();
   });
 
   window.addEventListener('mousemove', (e) => {
-    if (!state || !state.running || state.paused || state.shopOpen || state.cardsOpen || state.ended || activeCutscene) return;
+    if (!state || !state.running || state.paused || state.shopOpen || state.cardsOpen || state.ended || activeCutscene) {
+      lastMouseX = null; lastMouseY = null;
+      return;
+    }
     if (pointerLocked) {
       state.player.angle = normAngle(state.player.angle + e.movementX * 0.0028);
-      state.player.pitch = clamp(state.player.pitch - e.movementY * 0.35, -85, 85);
+      state.player.pitch = clamp(state.player.pitch - e.movementY * 0.0024, -0.78, 0.78);
       state.swayX = clamp(state.swayX - e.movementX * 0.28, -24, 24);
-      state.swayY = clamp(state.swayY - e.movementY * 0.16, -14, 14);
+      state.swayY = clamp(state.swayY - e.movementY * 0.20, -18, 18);
+    } else {
+      // Smooth free-look fallback even before pointer lock engages!
+      if (lastMouseX !== null && lastMouseY !== null) {
+        const dx = clamp(e.clientX - lastMouseX, -60, 60);
+        const dy = clamp(e.clientY - lastMouseY, -60, 60);
+        state.player.angle = normAngle(state.player.angle + dx * 0.0042);
+        state.player.pitch = clamp(state.player.pitch - dy * 0.0032, -0.78, 0.78);
+        state.swayX = clamp(state.swayX - dx * 0.24, -24, 24);
+        state.swayY = clamp(state.swayY - dy * 0.18, -18, 18);
+      }
+      lastMouseX = e.clientX;
+      lastMouseY = e.clientY;
     }
   });
 
@@ -7749,10 +7784,10 @@
 
   canvas.addEventListener('mousedown', (e) => {
     if (!state || !state.running || state.paused || state.shopOpen || state.cardsOpen) return;
+    if (!pointerLocked) requestLock();
     if (e.button === 2) { rightMouseDown = true; return; }
     if (e.button !== 0) return;
     SFX.ensure();
-    if (!pointerLocked) requestLock();
     mouseDown = true;
     performAttack();
   });
