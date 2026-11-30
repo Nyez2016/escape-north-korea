@@ -2862,14 +2862,14 @@
   function findHitPersonOrCorpse(aimAng, maxRange, isMelee = false) {
     const p = state.player, z = state.zone;
     let best = null, bestD = maxRange;
-    const check = (list, cat, extraCond = null) => {
+    const check = (list, cat, extraCond = null, coneRadius = 0.48) => {
       if (!list) return;
       for (const obj of list) {
         if (extraCond && !extraCond(obj)) continue;
         const d = dist(p.x, p.y, obj.x, obj.y);
         if (d >= bestD) continue;
         const ang = Math.atan2(obj.y - p.y, obj.x - p.x);
-        const cone = isMelee ? 0.72 : Math.max(0.058, Math.atan2(0.48, d));
+        const cone = isMelee ? 0.72 : Math.max(cat === 'watchtower' ? 0.08 : 0.058, Math.atan2(coneRadius, d));
         if (Math.abs(normAngle(ang - aimAng)) <= cone && hasLineOfSight(p.x, p.y, obj.x, obj.y, false)) {
           bestD = d;
           best = { cat, obj };
@@ -2877,6 +2877,7 @@
       }
     };
     check(z.enemies, 'enemy');
+    check(z.watchtowers, 'watchtower', wt => !wt.dead, 0.66);
     check(z.targets, 'target', tg => !tg.down);
     check(z.wanderers, 'wanderer');
     check(z.npcs, 'npc');
@@ -2924,6 +2925,68 @@
     if (cat === 'enemy') {
       if (obj.state === 'bribed') obj.state = 'alert';
       damageEnemy(obj, boostedDmg, specialMsg);
+      return;
+    }
+    if (cat === 'watchtower') {
+      if (obj.dead) return;
+      if (obj.hp === undefined) { obj.hp = 70; obj.maxHp = 70; }
+      obj.hp -= boostedDmg;
+      obj.hitFlash = 0.16;
+      state.hitmarkerTimer = 0.16;
+      SFX.hit();
+      if (obj.hp <= 0) {
+        const z = state.zone;
+        obj.dead = true;
+        obj.locked = false;
+        obj.provoked = false;
+        obj.hp = 0;
+        state.stats.guardsEliminated++;
+        if (state.lastShotTarget && state.lastShotTarget.obj === obj) state.lastShotTarget = null;
+        // Launch the dead watchtower sniper's 3D ragdoll right off the elevated deck to the ground!
+        spawnRagdoll(
+          { x: obj.x, y: obj.y, angle: obj.spotAngle !== undefined ? obj.spotAngle : (obj.baseAngle || 0), kind: 'sniper' },
+          weaponId,
+          { coat: '#3b4f39', hat: '#2b3829' },
+          2.65
+        );
+        const svd = WEAPONS[9];
+        z.pickups.push({ x: obj.x + 0.35, y: obj.y + 0.25, kind: 'money', amount: 60 });
+        z.pickups.push({ x: obj.x - 0.32, y: obj.y + 0.22, kind: 'weapon', weaponId: svd.id, ammo: svd.dropAmmo });
+        SFX.thud();
+        pushFeed(`☠ WATCHTOWER SNIPER KILLED! Dropped ${svd.name} + $60!`, '#5ef2a5');
+        // Nearby ground guards witnessing the kill react
+        for (const other of z.enemies) {
+          if (other.state === 'bribed' || other.kind === 'snitch') continue;
+          if (dist(obj.x, obj.y, other.x, other.y) < 9.5 && hasLineOfSight(other.x, other.y, obj.x, obj.y, true)) {
+            other.provoked = true;
+            other.state = 'alert';
+            other.targetX = state.player.x;
+            other.targetY = state.player.y;
+            other.alertTimer = 12.0;
+          }
+        }
+      } else {
+        // Wounded watchtower sniper immediately fights back (even during Daytime!)
+        const wasCalm = !obj.provoked && !state.isNightPhase;
+        obj.provoked = true;
+        obj.locked = true;
+        obj.spotAngle = Math.atan2(state.player.y - obj.y, state.player.x - obj.x);
+        if (wasCalm) {
+          SFX.alarm();
+          state.alarmTimer = Math.max(state.alarmTimer, 6.0);
+          pushFeed('⚠ TOWER SNIPER PROVOKED! Guards are opening fire!', '#ff5a69');
+        }
+        for (const other of state.zone.enemies) {
+          if (other.state === 'bribed' || other.kind === 'snitch') continue;
+          if (dist(obj.x, obj.y, other.x, other.y) < 8.5 && hasLineOfSight(other.x, other.y, obj.x, obj.y, true)) {
+            other.provoked = true;
+            other.state = 'alert';
+            other.targetX = state.player.x;
+            other.targetY = state.player.y;
+            other.alertTimer = 12.0;
+          }
+        }
+      }
       return;
     }
     if (cat === 'corpse') {
@@ -3069,28 +3132,6 @@
         const hit = findHitPersonOrCorpse(aimAng, w.range, false);
         if (hit) {
           damageAnyTarget(hit, w.damage, w.id);
-        } else {
-          // Counterplay: shoot out Watchtower Searchlights & Snipers to disable them for 14s!
-          for (const wt of (state.zone.watchtowers || [])) {
-            if (wt.disabledTimer > 0) continue;
-            const dW = dist(p.x, p.y, wt.x, wt.y);
-            if (dW < w.range) {
-              const angW = Math.atan2(wt.y - p.y, wt.x - p.x);
-              if (Math.abs(normAngle(angW - aimAng)) <= Math.max(0.08, Math.atan2(0.65, dW)) && hasLineOfSight(p.x, p.y, wt.x, wt.y, false)) {
-                wt.hp = (wt.hp || 75) - w.damage;
-                state.hitmarkerTimer = 0.14;
-                SFX.hit();
-                if (wt.hp <= 0) {
-                  wt.disabledTimer = 14.0;
-                  wt.hp = 75;
-                  wt.locked = false;
-                  SFX.mine();
-                  pushFeed('💥 WATCHTOWER SPOTLIGHT KNOCKED OUT (14s)!', '#5ef2a5');
-                }
-                break;
-              }
-            }
-          }
         }
       }
       updateWeaponBar();
@@ -3124,7 +3165,7 @@
   // =========================================================================
   // ARTICULATED 3D RAGDOLL PHYSICS ENGINE (MULTI-LIMB TUMBLE + WALL/FLOOR BOUNCE)
   // =========================================================================
-  function spawnRagdoll(e, weaponId, customPal = null) {
+  function spawnRagdoll(e, weaponId, customPal = null, startZ = 0.45) {
     const p = state.player;
     const pushAng = Math.atan2(e.y - p.y, e.x - p.x) + rand(-0.22, 0.22);
     // Weapon-realistic knockback impulse! Shotgun, Deagle, LMG & Sniper launch bodies dramatically!
@@ -3141,7 +3182,7 @@
     const c = document.createElement('canvas');
     c.width = 64; c.height = 64;
     const rg = {
-      x: e.x, y: e.y, z: 0.45,
+      x: e.x, y: e.y, z: startZ,
       vx: Math.cos(pushAng) * force,
       vy: Math.sin(pushAng) * force,
       vz: upForce,
@@ -3605,7 +3646,7 @@
         '"Check inside every barrack — people hide lockboxes and medkits under the beds."',
         '"Don\'t try the DMZ without smoke... the watchtowers and trenches are brutal!"',
         '"Please don\'t hurt me — I\'m just trying to survive another shift."',
-        '"If you knock out a watchtower spotlight with a rifle, it stays dark for 14 seconds!"',
+        '"Shoot the snipers inside the watchtowers to kill them permanently — they\'ll drop an SVD Sniper!"',
       ];
       SFX.click();
       showDialogue((w.label || 'VILLAGER').toUpperCase(), lines[Math.floor(Math.random() * lines.length)], '#9ee8ff');
@@ -4293,7 +4334,8 @@
     const towersHostile = state.isNightPhase || z.isRiverStage || z.isTropical || state.alarmTimer > 0;
     for (const wt of (z.watchtowers || [])) {
       if (wt.muzzleTimer > 0) wt.muzzleTimer -= dt;
-      if (wt.disabledTimer > 0) { wt.disabledTimer = Math.max(0, wt.disabledTimer - dt); wt.locked = false; continue; }
+      if (wt.hitFlash > 0) wt.hitFlash = Math.max(0, wt.hitFlash - dt);
+      if (wt.dead) { wt.locked = false; continue; }
 
       const sweepAng = normAngle((wt.baseAngle || Math.PI / 2) + Math.sin(state.time * (wt.sweepSpeed || 0.72) * Math.min(1.5, diffScale) + (wt.phase || 0)) * (wt.sweepArc || 0.95));
       if (wt.spotAngle === undefined) wt.spotAngle = sweepAng;
@@ -4304,7 +4346,8 @@
       if (p.inTrench) effRange *= 0.72; // Sandbag trenches reduce watchtower detection!
       if (p.inTallGrass) effRange *= 0.65;
 
-      const canSpot = towersHostile && !p.inIndoors && !p.inSmoke && dW < effRange &&
+      const towerHostile = towersHostile || !!wt.provoked;
+      const canSpot = towerHostile && !p.inIndoors && !p.inSmoke && dW < effRange &&
         Math.abs(normAngle(angToP - wt.spotAngle)) < (wt.locked ? 0.55 : 0.34) &&
         hasLineOfSight(wt.x, wt.y, p.x, p.y, true);
 
@@ -4470,9 +4513,9 @@
         let focus = null;
         const lt = state.lastShotTarget;
         if (lt && lt.obj) {
-          const listMap = { enemy: z.enemies, wanderer: z.wanderers, npc: z.npcs, broker: z.brokers, hostage: z.hostages };
+          const listMap = { enemy: z.enemies, watchtower: z.watchtowers, wanderer: z.wanderers, npc: z.npcs, broker: z.brokers, hostage: z.hostages };
           const arr = listMap[lt.cat];
-          const alive = arr && arr.includes(lt.obj) && (lt.obj.hp === undefined || lt.obj.hp > 0) && (lt.cat !== 'hostage' || !lt.obj.rescued);
+          const alive = arr && arr.includes(lt.obj) && !lt.obj.dead && (lt.obj.hp === undefined || lt.obj.hp > 0) && (lt.cat !== 'hostage' || !lt.obj.rescued);
           if (alive) {
             if (dist(a.x, a.y, lt.obj.x, lt.obj.y) < a.range + 4 && hasLineOfSight(a.x, a.y, lt.obj.x, lt.obj.y, true)) {
               focus = lt;
@@ -4525,10 +4568,10 @@
       const c = cellAt(ab.x, ab.y);
       if (ab.life <= 0 || (c > 0 && c !== 5)) { state.allyBullets.splice(i, 1); continue; }
       let hit = false;
-      if (ab.targetObj && dist(ab.x, ab.y, ab.targetObj.x, ab.targetObj.y) < 0.50) {
-        const listMap = { enemy: z.enemies, wanderer: z.wanderers, npc: z.npcs, broker: z.brokers, hostage: z.hostages };
+      if (ab.targetObj && dist(ab.x, ab.y, ab.targetObj.x, ab.targetObj.y) < (ab.targetCat === 'watchtower' ? 0.72 : 0.50)) {
+        const listMap = { enemy: z.enemies, watchtower: z.watchtowers, wanderer: z.wanderers, npc: z.npcs, broker: z.brokers, hostage: z.hostages };
         const arr = listMap[ab.targetCat];
-        if (arr && arr.includes(ab.targetObj)) {
+        if (arr && arr.includes(ab.targetObj) && !ab.targetObj.dead) {
           damageAnyTarget({ cat: ab.targetCat, obj: ab.targetObj }, ab.dmg, 6);
           hit = true;
         }
@@ -5166,11 +5209,18 @@
     }
     // Realistic Towering 3D Guard Watchtowers with Sweeping Searchlights!
     for (const wt of (z.watchtowers || [])) {
+      const wtLabel = wt.dead
+        ? '☠ TOWER CLEARED'
+        : wt.locked
+          ? `🚨 TOWER SNIPER${wt.hp !== undefined && wt.hp < (wt.maxHp || 70) ? ` (${Math.ceil(wt.hp)} HP)` : ''}`
+          : wt.hp !== undefined && wt.hp < (wt.maxHp || 70)
+            ? `🗼 TOWER SNIPER (${Math.ceil(wt.hp)} HP)`
+            : '🗼 GUARD TOWER';
       spriteList.push({
         x: wt.x, y: wt.y,
         watchtower3d: wt,
-        label: wt.disabledTimer > 0 ? `💥 TOWER DOWN (${Math.ceil(wt.disabledTimer)}s)` : wt.locked ? '🚨 SPOTLIGHT LOCK!' : '🗼 GUARD TOWER',
-        labelColor: wt.disabledTimer > 0 ? '#5ef2a5' : wt.locked ? '#ff2a3c' : '#ffd166',
+        label: wtLabel,
+        labelColor: wt.dead ? '#5ef2a5' : wt.locked ? '#ff2a3c' : '#ffd166',
       });
     }
     const scoutVision = hasScoutAlly();
@@ -5582,13 +5632,14 @@
     addTowerBox(0, 2.08, 0, 0.76, 0.12, 0.76, roofCol, false, { top: '#68788a' });
 
     // 5. Perched 3D Watchtower Sniper + Rotating Searchlight Housing!
-    if (wt.disabledTimer <= 0) {
-      addTowerBox(0, 1.56, 0, 0.24, 0.24, 0.15, '#3b4f39', true); // Torso
-      addTowerBox(0, 1.76, 0, 0.16, 0.16, 0.16, '#e0b390', true); // Head
-      addTowerBox(0, 1.86, 0, 0.19, 0.07, 0.19, '#2b3829', true); // Peaked cap
+    // Searchlight drum stays mounted on the parapet (unlit once sniper is killed)
+    addTowerBox(-0.18, 1.62, 0.42, 0.18, 0.18, 0.18, wt.dead ? '#151a20' : '#1f2630', true);
+    if (!wt.dead) {
+      const flash = wt.hitFlash > 0;
+      addTowerBox(0, 1.56, 0, 0.24, 0.24, 0.15, flash ? '#ff8c95' : '#3b4f39', true); // Torso
+      addTowerBox(0, 1.76, 0, 0.16, 0.16, 0.16, flash ? '#ffffff' : '#e0b390', true); // Head
+      addTowerBox(0, 1.86, 0, 0.19, 0.07, 0.19, flash ? '#ff6b78' : '#2b3829', true); // Peaked cap
       addTowerBox(0.10, 1.62, 0.28, 0.05, 0.06, 0.48, '#1e242c', true); // Sniper rifle
-      // Rotating Searchlight Drum on Front Parapet
-      addTowerBox(-0.18, 1.62, 0.42, 0.18, 0.18, 0.18, '#1f2630', true);
     }
 
     if (quads.length === 0 || maxSX < 0 || minSX > W) return null;
@@ -5643,7 +5694,7 @@
     }
 
     // LIVE VOLUMETRIC 3D SEARCHLIGHT CONE & GLOWING LAMP!
-    if (wt.disabledTimer <= 0) {
+    if (!wt.dead) {
       const lampPt = localToScreen(-0.18, 1.62, 0.52, true);
       const beamLen = wt.locked ? Math.min(8.5, dist(wt.x, wt.y, p.x, p.y)) : 6.2;
       const gPtL = worldToScreen(wt.x + Math.cos(yaw - 0.24) * beamLen, wt.y + Math.sin(yaw - 0.24) * beamLen, 0.04);
@@ -7085,7 +7136,7 @@
 
     // Sweeping 3D Watchtower Searchlight Cones on Minimap!
     for (const wt of (z.watchtowers || [])) {
-      if (wt.disabledTimer <= 0) {
+      if (!wt.dead) {
         const ang = wt.spotAngle !== undefined ? wt.spotAngle : (wt.baseAngle || Math.PI / 2);
         miniCtx.fillStyle = wt.locked ? 'rgba(255, 50, 70, 0.34)' : 'rgba(255, 232, 130, 0.18)';
         miniCtx.beginPath();
@@ -7094,7 +7145,7 @@
         miniCtx.closePath();
         miniCtx.fill();
       }
-      miniCtx.fillStyle = wt.disabledTimer > 0 ? '#55606e' : '#ffd166';
+      miniCtx.fillStyle = wt.dead ? '#46505c' : '#ffd166';
       miniCtx.fillRect(wt.x * sx - 3.5, wt.y * sy - 3.5, 7, 7);
       miniCtx.strokeStyle = '#111'; miniCtx.lineWidth = 1;
       miniCtx.strokeRect(wt.x * sx - 3.5, wt.y * sy - 3.5, 7, 7);
