@@ -2225,6 +2225,8 @@
       reload: null,   // Active realistic multi-stage reload state { weaponIdx, timer, duration, stageSfx, shellLoaded, neededPump }
       weaponSpotTimer: 0, // 0..5s timer when guards see you holding a weapon -> TACKLE!
       tackleStun: 0,      // Brief recovery stun after being tackled by a guard
+      playerFireActive: 0, // Helpers ONLY shoot while > 0 (while you are shooting!)
+      lastShotTarget: null, // { cat, obj } — whoever you shoot, helpers focus fire on them!
       speech: null,       // Active NPC / Guard conversation dialogue banner { speaker, text, color, timer }
       sprintBlend: 0,
       adsBlend: 0,
@@ -2319,6 +2321,8 @@
     }
     state.weaponSpotTimer = 0;
     state.tackleStun = 0;
+    state.playerFireActive = 0;
+    state.lastShotTarget = null;
 
     state.allies.forEach((a, i) => {
       const ang = (i / Math.max(1, state.allies.length)) * Math.PI * 2;
@@ -2655,6 +2659,9 @@
   function damageAnyTarget(hit, dmg, weaponId, specialMsg = null) {
     if (!hit) return;
     const { cat, obj } = hit;
+    if (cat !== 'corpse' && cat !== 'ally') {
+      state.lastShotTarget = { cat, obj };
+    }
     if (cat === 'enemy') {
       if (obj.state === 'bribed') obj.state = 'alert';
       damageEnemy(obj, dmg, specialMsg);
@@ -2717,6 +2724,7 @@
       p.attackCd = 0.28;
       state.punchAnim = 1.0;
       state.punchHand = 1 - (state.punchHand || 0);
+      state.playerFireActive = 0.65;
       SFX.punch();
       const hit = findHitPersonOrCorpse(p.angle, 1.85, true);
       if (hit) {
@@ -2731,6 +2739,7 @@
     if (w.type === 'melee') {
       p.attackCd = w.cooldown;
       state.slashAnim = 1.0;
+      state.playerFireActive = 0.65;
       SFX.knife();
       const hit = findHitPersonOrCorpse(p.angle, w.range, true);
       if (hit) {
@@ -2758,6 +2767,7 @@
       }
       p.mag[p.weaponIdx]--;
       p.attackCd = w.cooldown;
+      state.playerFireActive = Math.max(0.65, w.cooldown + 0.35);
       state.recoil = w.recoil || 0.7;
       state.pitchKick = Math.min(26, state.pitchKick + (w.recoil || 0.7) * 14);
       if (w.id === 7) state.pumpAnim = 1.0; // Combat Shotgun pump
@@ -3504,6 +3514,7 @@
     if (state.slashAnim > 0) state.slashAnim = Math.max(0, state.slashAnim - dt * 4.5);
     if (state.punchAnim > 0) state.punchAnim = Math.max(0, state.punchAnim - dt * 5.2);
     if (state.tackleStun > 0) state.tackleStun = Math.max(0, state.tackleStun - dt);
+    if (state.playerFireActive > 0) state.playerFireActive = Math.max(0, state.playerFireActive - dt);
     if (state.speech) {
       state.speech.timer -= dt;
       if (state.speech.timer <= 0) state.speech = null;
@@ -4117,23 +4128,46 @@
           }
         }
       }
-      // Helpers shoot at guards whenever engaged, at Night, in Stage 2, or near any guard!
+      // HELPERS FIRE DISCIPLINE:
+      // 1) Helpers HOLD FIRE until YOU start shooting/attacking!
+      // 2) The moment you stop shooting, they IMMEDIATELY stop!
+      // 3) Whoever you shoot (guard, snitch, wanderer, NPC, broker) — they focus fire on THAT target!
       a.fireCd -= dt;
-      if (a.fireCd <= 0) {
-        let bestE = null, bestD = a.range;
-        for (const e of z.enemies) {
-          if (e.state === 'bribed' || e.kind === 'snitch') continue;
-          const de = dist(a.x, a.y, e.x, e.y);
-          const shouldShoot = state.isNightPhase || z.isRiverStage || e.state === 'alert' || e.hp < e.maxHp || de < 6.5;
-          if (!shouldShoot) continue;
-          if (de < bestD && hasLineOfSight(a.x, a.y, e.x, e.y, true)) { bestD = de; bestE = e; }
+      if (state.playerFireActive > 0 && a.fireCd <= 0) {
+        // Validate player's current shot target is still alive in the zone
+        let focus = null;
+        const lt = state.lastShotTarget;
+        if (lt && lt.obj) {
+          const listMap = { enemy: z.enemies, wanderer: z.wanderers, npc: z.npcs, broker: z.brokers, hostage: z.hostages };
+          const arr = listMap[lt.cat];
+          const alive = arr && arr.includes(lt.obj) && (lt.obj.hp === undefined || lt.obj.hp > 0) && (lt.cat !== 'hostage' || !lt.obj.rescued);
+          if (alive) {
+            if (dist(a.x, a.y, lt.obj.x, lt.obj.y) < a.range + 4 && hasLineOfSight(a.x, a.y, lt.obj.x, lt.obj.y, true)) {
+              focus = lt;
+            }
+          } else {
+            state.lastShotTarget = null;
+          }
         }
-        if (bestE) {
+        // Fallback while you're actively shooting: nearest guard roughly where you're aiming
+        if (!focus) {
+          let bestE = null, bestD = a.range;
+          for (const e of z.enemies) {
+            if (e.state === 'bribed' || e.kind === 'snitch') continue;
+            const de = dist(a.x, a.y, e.x, e.y);
+            const angFromP = Math.abs(normAngle(Math.atan2(e.y - p.y, e.x - p.x) - p.angle));
+            if (de < bestD && angFromP < 0.85 && hasLineOfSight(a.x, a.y, e.x, e.y, true)) {
+              bestD = de; bestE = e;
+            }
+          }
+          if (bestE) focus = { cat: 'enemy', obj: bestE };
+        }
+        if (focus) {
           a.fireCd = a.fireRate;
           a.muzzleTimer = 0.16;
-          const shotAng = Math.atan2(bestE.y - a.y, bestE.x - a.x) + rand(-0.04, 0.04);
+          const shotAng = Math.atan2(focus.obj.y - a.y, focus.obj.x - a.x) + rand(-0.035, 0.035);
           a.angle = shotAng;
-          a.aimTimer = 0.35;
+          a.aimTimer = 0.32;
           state.allyBullets.push({
             x: a.x + Math.cos(shotAng) * 0.35,
             y: a.y + Math.sin(shotAng) * 0.35,
@@ -4141,27 +4175,40 @@
             vy: Math.sin(shotAng) * 14.5,
             dmg: a.dmg,
             life: 1.6,
+            targetCat: focus.cat,
+            targetObj: focus.obj,
           });
           if (a.type === 'fighter' || a.type === 'sapper') SFX.rifle();
           else SFX.silenced();
         }
       }
-      if (a.aimTimer > 0) a.aimTimer -= dt;
+      if (state.playerFireActive <= 0) a.aimTimer = 0;
+      else if (a.aimTimer > 0) a.aimTimer -= dt;
     }
 
-    // Update visible 3D Ally Tracer Bullets!
+    // Update visible 3D Ally Tracer Bullets (hits your focused target OR any guard in path!)
     for (let i = state.allyBullets.length - 1; i >= 0; i--) {
       const ab = state.allyBullets[i];
       ab.x += ab.vx * dt; ab.y += ab.vy * dt; ab.life -= dt;
       const c = cellAt(ab.x, ab.y);
       if (ab.life <= 0 || (c > 0 && c !== 5)) { state.allyBullets.splice(i, 1); continue; }
       let hit = false;
-      for (const e of z.enemies) {
-        if (e.state === 'bribed') continue;
-        if (dist(ab.x, ab.y, e.x, e.y) < 0.45) {
-          damageEnemy(e, ab.dmg);
+      if (ab.targetObj && dist(ab.x, ab.y, ab.targetObj.x, ab.targetObj.y) < 0.50) {
+        const listMap = { enemy: z.enemies, wanderer: z.wanderers, npc: z.npcs, broker: z.brokers, hostage: z.hostages };
+        const arr = listMap[ab.targetCat];
+        if (arr && arr.includes(ab.targetObj)) {
+          damageAnyTarget({ cat: ab.targetCat, obj: ab.targetObj }, ab.dmg, 6);
           hit = true;
-          break;
+        }
+      }
+      if (!hit) {
+        for (const e of z.enemies) {
+          if (e.state === 'bribed' || e.kind === 'snitch') continue;
+          if (dist(ab.x, ab.y, e.x, e.y) < 0.45) {
+            damageEnemy(e, ab.dmg);
+            hit = true;
+            break;
+          }
         }
       }
       if (hit) state.allyBullets.splice(i, 1);
