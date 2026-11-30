@@ -1,0 +1,319 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIDNIGHT CROSSING 3D — Escape from Camp 14</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Damage Flash, River Wading & Tall Grass Overlays -->
+    <div id="damage-flash"></div>
+    <div id="water-overlay"></div>
+    <div id="grass-overlay"></div>
+
+    <!-- First-Person Crosshair -->
+    <div id="crosshair" class="hidden">
+      <div class="ch-line ch-top"></div>
+      <div class="ch-line ch-bottom"></div>
+      <div class="ch-line ch-left"></div>
+      <div class="ch-line ch-right"></div>
+      <div class="ch-dot"></div>
+      <div id="hitmarker" class="hidden"></div>
+    </div>
+
+    <!-- HUD OVERLAY -->
+    <div id="hud" class="hidden">
+      <!-- Top Left: Vitals, Clock, Supplies & Resources -->
+      <div class="hud-panel top-left">
+        <div class="zone-header">
+          <span class="zone-badge" id="zone-badge">STAGE 1/2</span>
+          <span class="zone-name" id="zone-name">Camp 14</span>
+          <span class="date-badge" id="date-badge">2005</span>
+          <span class="clock-badge" id="clock-badge">☀️ 1:00</span>
+        </div>
+
+        <div class="stat-row">
+          <span class="stat-label">HP</span>
+          <div class="bar-track">
+            <div class="bar-fill hp-fill" id="hp-bar"></div>
+          </div>
+          <span class="stat-val" id="hp-text">100/100</span>
+        </div>
+
+        <div class="stat-row">
+          <span class="stat-label">STA</span>
+          <div class="bar-track">
+            <div class="bar-fill sta-fill" id="sta-bar"></div>
+          </div>
+          <span class="stat-val" id="sta-text">100</span>
+        </div>
+
+        <div class="resources-row">
+          <div class="res-pill supply-pill" id="supply-pill" title="Village Supplies Collected">
+            <span>📦</span>
+            <span id="supply-val">0/3</span>
+          </div>
+          <div class="res-pill money-pill" title="Collected Cash ($)">
+            <span class="res-icon">$</span>
+            <span id="money-val">0</span>
+          </div>
+          <div class="res-pill med-pill" title="Press H to use Medkit">
+            <span class="res-icon">+</span>
+            <span id="medkit-val">1</span>
+            <span class="key-hint">H</span>
+          </div>
+          <div class="res-pill light-pill" id="light-pill" title="Press F to toggle Flashlight">
+            <span>🔦</span>
+            <span id="light-text">OFF</span>
+            <span class="key-hint">F</span>
+          </div>
+          <div class="res-pill stealth-pill" id="stealth-pill">
+            <span class="dot"></span>
+            <span id="stealth-text">CLEAR</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Top Center: Compass + Objective + Curfew / No-Hit Banners -->
+      <div class="hud-top-center">
+        <div id="compass-wrap">
+          <canvas id="compassCanvas" width="320" height="28"></canvas>
+        </div>
+        <div id="objective-box">
+          <span class="obj-prefix">OBJECTIVE:</span>
+          <span id="objective-text">Collect 3 Camp 14 Supplies before Night Curfew</span>
+        </div>
+        <!-- Curfew Hide Meter -->
+        <div id="hide-progress-box" class="hidden">
+          <div class="hide-label">
+            <span id="hide-status-text">🌙 NIGHT CURFEW — HIDE IN SAFE CELLAR OR PINE COVER!</span>
+            <span id="hide-pct">0%</span>
+          </div>
+          <div class="hide-track">
+            <div class="hide-fill" id="hide-bar"></div>
+          </div>
+        </div>
+        <!-- No-Hit River Banner -->
+        <div id="nohit-banner" class="hidden">
+          <span class="nohit-icon">🎯</span>
+          <span id="nohit-text">YALU RIVER CROSSING — DO NOT GET HIT BY A BULLET!</span>
+        </div>
+        <div id="alarm-banner" class="hidden">
+          <span class="alarm-pulse"></span>
+          ALERT! GUARDS SPOTTED YOU — <span id="alarm-timer">8s</span>
+        </div>
+        <div id="pointer-hint" class="hidden">
+          Click screen to lock mouse look • Arrow keys also turn
+        </div>
+      </div>
+
+      <!-- Top Right: Minimap & Quick Buttons -->
+      <div class="hud-panel top-right">
+        <canvas id="minimapCanvas" width="172" height="172"></canvas>
+        <div class="minimap-footer">
+          <span id="dist-text">EXIT: 0m</span>
+          <div class="mini-btns">
+            <button id="btn-cards" class="mini-btn" title="Weapon Cards Armory (C)">CARDS [C]</button>
+            <button id="btn-shop" class="mini-btn" title="Open Underground Broker (B)">SHOP [B]</button>
+            <button id="btn-mute" class="mini-btn" title="Toggle Audio">SFX ON</button>
+            <button id="btn-pause" class="mini-btn" title="Pause (P)">||</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Left: Recruited Allies (Help) -->
+      <div class="hud-panel bottom-left">
+        <div class="panel-title">SQUAD / HELP (<span id="ally-count">0</span>)</div>
+        <div id="ally-list" class="ally-list">
+          <div class="ally-empty">Find &amp; rescue allies [E] or hire at Broker [B]</div>
+        </div>
+      </div>
+
+      <!-- Event Feed -->
+      <div id="feed-log"></div>
+
+      <!-- Bottom Center: Interact Prompt & Weapon Hotbar -->
+      <div class="hud-bottom-center">
+        <div id="interact-prompt" class="hidden">
+          Press <kbd>E</kbd> <span id="interact-label">Interact</span>
+        </div>
+
+        <div id="weapon-bar">
+          <div class="weapon-slot active" data-slot="0" title="Tactical Knife [1]"><span class="slot-key">1</span><span class="slot-icon">🗡️</span><span class="slot-name">Knife</span><span class="slot-ammo">∞</span></div>
+          <div class="weapon-slot locked" data-slot="1" title="Makarov Pistol [2]"><span class="slot-key">2</span><span class="slot-icon">🔫</span><span class="slot-name">Makarov</span><span class="slot-ammo" id="ammo-1">0</span></div>
+          <div class="weapon-slot locked" data-slot="2" title="Silenced Pistol [3]"><span class="slot-key">3</span><span class="slot-icon">🤫</span><span class="slot-name">Silenced</span><span class="slot-ammo" id="ammo-2">0</span></div>
+          <div class="weapon-slot locked" data-slot="3" title="Desert Eagle .50 [4]"><span class="slot-key">4</span><span class="slot-icon">🦅</span><span class="slot-name">Deagle</span><span class="slot-ammo" id="ammo-3">0</span></div>
+          <div class="weapon-slot locked" data-slot="4" title="PPSh-41 SMG [5]"><span class="slot-key">5</span><span class="slot-icon">🔥</span><span class="slot-name">PPSh</span><span class="slot-ammo" id="ammo-4">0</span></div>
+          <div class="weapon-slot locked" data-slot="5" title="Micro Uzi [6]"><span class="slot-key">6</span><span class="slot-icon">💨</span><span class="slot-name">Uzi</span><span class="slot-ammo" id="ammo-5">0</span></div>
+          <div class="weapon-slot locked" data-slot="6" title="AK-47 Rifle [7]"><span class="slot-key">7</span><span class="slot-icon">⚡</span><span class="slot-name">AK-47</span><span class="slot-ammo" id="ammo-6">0</span></div>
+          <div class="weapon-slot locked" data-slot="7" title="Combat Shotgun [8]"><span class="slot-key">8</span><span class="slot-icon">💥</span><span class="slot-name">Shotgun</span><span class="slot-ammo" id="ammo-7">0</span></div>
+          <div class="weapon-slot locked" data-slot="8" title="RPK Machine Gun [9]"><span class="slot-key">9</span><span class="slot-icon">🛡️</span><span class="slot-name">RPK LMG</span><span class="slot-ammo" id="ammo-8">0</span></div>
+          <div class="weapon-slot locked" data-slot="9" title="SVD Sniper [0]"><span class="slot-key">0</span><span class="slot-icon">🎯</span><span class="slot-name">SVD</span><span class="slot-ammo" id="ammo-9">0</span></div>
+          <div class="weapon-slot locked" data-slot="10" title="Tactical Crossbow [-]"><span class="slot-key">-</span><span class="slot-icon">🏹</span><span class="slot-name">Crossbow</span><span class="slot-ammo" id="ammo-10">0</span></div>
+          <div class="weapon-slot" data-slot="11" title="Smoke Bomb [=]"><span class="slot-key">=</span><span class="slot-icon">☁️</span><span class="slot-name">Smoke</span><span class="slot-ammo" id="ammo-11">2</span></div>
+        </div>
+      </div>
+
+      <!-- Bottom Right: Live Equipped Weapon Trading Card -->
+      <div id="active-weapon-card-wrap" title="Click or press [C] to open all Weapon Profile Cards">
+        <div id="active-weapon-card"></div>
+      </div>
+
+      <!-- Zone Transition Banner -->
+      <div id="zone-banner" class="hidden">
+        <div class="zb-sub" id="zb-sub">STAGE 1</div>
+        <div class="zb-title" id="zb-title">CAMP 14 — DAYTIME</div>
+        <div class="zb-desc" id="zb-desc">Gather supplies inside barracks by day, hide during night curfew, then break past the perimeter fence.</div>
+      </div>
+    </div>
+
+    <!-- TITLE SCREEN WITH YALU / TUMEN RIVER SELECTION -->
+    <div id="title-screen" class="overlay">
+      <div class="modal title-modal">
+        <div class="title-tag">FIRST-PERSON 3D • CAMP 14 • DAY/NIGHT ESCAPE</div>
+        <h1>MIDNIGHT CROSSING</h1>
+        <p class="subtitle">Start inside <strong>Camp 14</strong> during daytime while guards hold fire. Search <strong>enterable barracks</strong> for supplies, hide indoors or in <strong>Tall Grass</strong> at night, claim <strong>weapons dropped by guards</strong>, and break out along your chosen route!</p>
+
+        <!-- Escape Route Selector (Each Village Unique by Name, Size & Date!) -->
+        <div class="route-section">
+          <div class="route-heading">CHOOSE YOUR ESCAPE ROUTE (UNIQUE VILLAGES BY NAME, SIZE &amp; DATE)</div>
+          <div class="route-grid">
+            <div class="route-card selected" id="route-yalu" data-river="yalu">
+              <div class="route-top">
+                <span class="route-name">🌊 YALU RIVER</span>
+                <span class="route-tag">NOV 14, 1998</span>
+              </div>
+              <div class="route-desc"><strong>Sinuiju Outpost (22×22 Small)</strong> → Wide Yalu River with ruined bridge, island hut &amp; sniper watchtowers.</div>
+              <div class="route-stats">Village: <strong>Compact</strong> • Crossing: <strong>Wide River</strong></div>
+            </div>
+            <div class="route-card" id="route-tumen" data-river="tumen">
+              <div class="route-top">
+                <span class="route-name">❄️ TUMEN RIVER</span>
+                <span class="route-tag">FEB 19, 2011</span>
+              </div>
+              <div class="route-desc"><strong>Hoeryong Timber Camp (26×20 Wide)</strong> → Narrow S-curve frozen gorge with drifting ice floes &amp; crossfire.</div>
+              <div class="route-stats">Village: <strong>Wide Valley</strong> • Crossing: <strong>Frozen Gorge</strong></div>
+            </div>
+            <div class="route-card" id="route-dmz" data-river="dmz">
+              <div class="route-top">
+                <span class="route-name">🚧 THE DMZ</span>
+                <span class="route-tag">OCT 7, 2017</span>
+              </div>
+              <div class="route-desc"><strong>Kaesong Garrison (20×26 Long)</strong> → Overgrown Tall Grass No-Man's-Land with landmines &amp; pillboxes.</div>
+              <div class="route-stats">Village: <strong>Long Depot</strong> • Crossing: <strong>DMZ Minefield</strong></div>
+            </div>
+            <div class="route-card" id="route-village" data-river="village">
+              <div class="route-top">
+                <span class="route-name">⛓️ CAMP 14</span>
+                <span class="route-tag">JAN 2, 2005</span>
+              </div>
+              <div class="route-desc"><strong>Kaechon Camp 14 (28×28 Large)</strong> → Huge 6-barrack compound breakout past the high-voltage electric fence!</div>
+              <div class="route-stats">Village: <strong>Huge Compound</strong> • Mode: <strong>Breakout</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="controls-box">
+          <div><kbd>W A S D</kbd> Move / Swim</div>
+          <div><kbd>Mouse</kbd> Look &amp; <kbd>R-Click</kbd> ADS</div>
+          <div><kbd>Click</kbd> Attack / Shoot</div>
+          <div><kbd>Shift</kbd> Sprint</div>
+          <div><kbd>E</kbd> Loot / Talk / Bribe</div>
+          <div><kbd>1–=</kbd> 12 Weapons</div>
+          <div><kbd>R</kbd> Reload / Inspect</div>
+          <div><kbd>C</kbd> Weapon Cards</div>
+          <div><kbd>F</kbd> Flashlight</div>
+          <div><kbd>H</kbd> Medkit</div>
+          <div><kbd>B</kbd> Broker Shop</div>
+        </div>
+
+        <button id="btn-start" class="btn-primary">START CAMP 14 ESCAPE (YALU ROUTE)</button>
+      </div>
+    </div>
+
+    <!-- WEAPON PROFILE CARDS BINDER MODAL -->
+    <div id="cards-modal" class="overlay hidden">
+      <div class="modal cards-panel">
+        <div class="modal-header">
+          <div>
+            <h2>WEAPON PROFILE CARDS</h2>
+            <p class="modal-sub">Collect weapon cards by defeating guards &amp; picking up their dropped weapons — click an unlocked card to equip</p>
+          </div>
+          <div class="shop-balance">UNLOCKED: <span id="cards-count">2/8</span></div>
+        </div>
+
+        <div id="cards-grid" class="cards-grid"></div>
+
+        <div class="modal-footer">
+          <span class="shop-tip">Tip: Each weapon's profile card is always shown in the bottom-right corner during gameplay!</span>
+          <button id="btn-close-cards" class="btn-secondary">RESUME [C]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- UNDERGROUND BROKER SHOP MODAL -->
+    <div id="shop-modal" class="overlay hidden">
+      <div class="modal shop-panel">
+        <div class="modal-header">
+          <div>
+            <h2>UNDERGROUND BROKER</h2>
+            <p class="modal-sub">Buy ammo, smoke bombs, armor &amp; allies (Weapons must be looted from defeated guards!)</p>
+          </div>
+          <div class="shop-balance">CASH: <span id="shop-money">$0</span></div>
+        </div>
+
+        <div id="shop-items" class="shop-grid"></div>
+
+        <div class="modal-footer">
+          <span class="shop-tip">Tip: Smoke Bombs [4] blind river watchtower guards during the no-hit crossing!</span>
+          <button id="btn-close-shop" class="btn-secondary">RESUME [B]</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PAUSE MODAL -->
+    <div id="pause-modal" class="overlay hidden">
+      <div class="modal small-modal">
+        <h2>PAUSED</h2>
+        <div class="controls-box compact">
+          <div><kbd>WASD</kbd> Move / Swim</div>
+          <div><kbd>Mouse</kbd> / <kbd>← →</kbd> Look</div>
+          <div><kbd>Click</kbd> Attack / Fire</div>
+          <div><kbd>Shift</kbd> Sprint</div>
+          <div><kbd>E</kbd> Interact / Bribe</div>
+          <div><kbd>1-4</kbd> Weapons</div>
+          <div><kbd>F</kbd> Flashlight</div>
+          <div><kbd>H</kbd> Medkit</div>
+          <div><kbd>B</kbd> Broker Shop</div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-resume" class="btn-primary">RESUME</button>
+          <button id="btn-restart-pause" class="btn-secondary">CHANGE RIVER / RESTART</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- GAME OVER / VICTORY MODAL -->
+    <div id="end-modal" class="overlay hidden">
+      <div class="modal end-panel">
+        <div id="end-badge" class="title-tag">MISSION COMPLETE</div>
+        <h1 id="end-title">FREEDOM REACHED</h1>
+        <p id="end-subtitle" class="subtitle"></p>
+
+        <div class="summary-grid" id="summary-grid"></div>
+
+        <div class="btn-row">
+          <button id="btn-play-again" class="btn-primary">PLAY AGAIN</button>
+          <button id="btn-switch-river" class="btn-secondary">SWITCH RIVER ROUTE</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
