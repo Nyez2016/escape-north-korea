@@ -6315,11 +6315,18 @@
     };
     ui.btnStart.textContent = btnLabels[river];
   }
-  if (ui.routeStory) ui.routeStory.addEventListener('click', () => pickRiver('story'));
+  if (ui.routeStory) {
+    ui.routeStory.addEventListener('click', () => pickRiver('story'));
+    ui.routeStory.addEventListener('dblclick', () => { pickRiver('story'); startNewGame(); });
+  }
   ui.routeYalu.addEventListener('click', () => pickRiver('yalu'));
+  ui.routeYalu.addEventListener('dblclick', () => { pickRiver('yalu'); startNewGame(); });
   ui.routeTumen.addEventListener('click', () => pickRiver('tumen'));
+  ui.routeTumen.addEventListener('dblclick', () => { pickRiver('tumen'); startNewGame(); });
   ui.routeDmz.addEventListener('click', () => pickRiver('dmz'));
+  ui.routeDmz.addEventListener('dblclick', () => { pickRiver('dmz'); startNewGame(); });
   ui.routeVillage.addEventListener('click', () => pickRiver('village'));
+  ui.routeVillage.addEventListener('dblclick', () => { pickRiver('village'); startNewGame(); });
   if (ui.btnNextCs) ui.btnNextCs.addEventListener('click', advanceCutscene);
   if (ui.btnSkipCs) ui.btnSkipCs.addEventListener('click', finishCutscene);
   if (cutsceneCanvas) cutsceneCanvas.addEventListener('click', advanceCutscene);
@@ -6363,7 +6370,13 @@
       else if (e.code === 'Escape') { finishCutscene(); }
       return;
     }
-    if (!state || !state.running) return;
+    if (!state || !state.running) {
+      if (e.code === 'Enter' && !ui.titleScreen.classList.contains('hidden')) {
+        e.preventDefault();
+        startNewGame();
+      }
+      return;
+    }
     if (e.code === 'Digit1') selectWeapon(0);
     else if (e.code === 'Digit2') selectWeapon(1);
     else if (e.code === 'Digit3') selectWeapon(2);
