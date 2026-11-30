@@ -315,6 +315,93 @@
   const WALL_TEX = {};
   const SPRITES = {};
 
+  // =========================================================================
+  // 360° REAL PHOTOGRAPHIC ALPINE MOUNTAIN SKYBOX FOR YALU & TUMEN RIVERS!
+  // Seamlessly stitches all 4 snowy mountain photos into a 360° panoramic wrap.
+  // =========================================================================
+  const RIVER_SKYBOX = document.createElement('canvas');
+  RIVER_SKYBOX.width = 2400;
+  RIVER_SKYBOX.height = 540;
+  let riverSkyboxReady = false;
+
+  function loadRiverSkybox() {
+    const sources = [
+      { src: 'assets/river_bg_1.jpg', cropBottom: 0.82 }, // Mount Paektu snow caldera (clean crop)
+      { src: 'assets/river_bg_2.png', cropBottom: 0.90 }, // Jagged icy peaks over dark water
+      { src: 'assets/river_bg_3.png', cropBottom: 0.94 }, // Glacial white alpine summits
+      { src: 'assets/river_bg_4.png', cropBottom: 0.94 }, // Sunlit snow-covered ridge
+    ];
+    const imgs = new Array(sources.length).fill(null);
+    let done = 0;
+
+    const rebuildPanorama = () => {
+      const valid = imgs.map((img, i) => img ? { img, crop: sources[i].cropBottom } : null).filter(Boolean);
+      if (valid.length === 0) return;
+      const pW = RIVER_SKYBOX.width, pH = RIVER_SKYBOX.height;
+      const g = RIVER_SKYBOX.getContext('2d');
+      g.clearRect(0, 0, pW, pH);
+      const count = valid.length;
+      const step = pW / count;
+      const overlap = 90;
+      const tileW = Math.ceil(step + overlap);
+
+      const tile = document.createElement('canvas');
+      tile.width = tileW; tile.height = pH;
+      const tg = tile.getContext('2d');
+
+      // Base solid pass so there are never translucent gaps
+      for (let i = 0; i < count; i++) {
+        const { img, crop } = valid[i];
+        const sw = img.naturalWidth || img.width;
+        const sh = Math.floor((img.naturalHeight || img.height) * crop);
+        g.drawImage(img, 0, 0, sw, sh, Math.floor(i * step), 0, Math.ceil(step) + 2, pH);
+      }
+
+      // Soft-feathered overlapping crossfade pass across every seam (including 360° wrap!)
+      for (let i = 0; i < count; i++) {
+        const { img, crop } = valid[i];
+        const sw = img.naturalWidth || img.width;
+        const sh = Math.floor((img.naturalHeight || img.height) * crop);
+        tg.globalCompositeOperation = 'source-over';
+        tg.clearRect(0, 0, tileW, pH);
+        tg.drawImage(img, 0, 0, sw, sh, 0, 0, tileW, pH);
+        tg.globalCompositeOperation = 'destination-in';
+        const fade = tg.createLinearGradient(0, 0, tileW, 0);
+        const fFrac = clamp(overlap / tileW, 0.05, 0.25);
+        fade.addColorStop(0, 'rgba(0,0,0,0)');
+        fade.addColorStop(fFrac, 'rgba(0,0,0,1)');
+        fade.addColorStop(1 - fFrac, 'rgba(0,0,0,1)');
+        fade.addColorStop(1, 'rgba(0,0,0,0)');
+        tg.fillStyle = fade;
+        tg.fillRect(0, 0, tileW, pH);
+
+        const drawX = Math.floor(i * step - overlap * 0.5);
+        g.drawImage(tile, drawX, 0);
+        if (drawX < 0) g.drawImage(tile, drawX + pW, 0);
+        if (drawX + tileW > pW) g.drawImage(tile, drawX - pW, 0);
+      }
+
+      // Feather top 14% smoothly into sky gradient so upward vertical freelook is seamless!
+      g.globalCompositeOperation = 'destination-in';
+      const vFade = g.createLinearGradient(0, 0, 0, pH);
+      vFade.addColorStop(0, 'rgba(0,0,0,0)');
+      vFade.addColorStop(0.15, 'rgba(0,0,0,1)');
+      vFade.addColorStop(1, 'rgba(0,0,0,1)');
+      g.fillStyle = vFade;
+      g.fillRect(0, 0, pW, pH);
+      g.globalCompositeOperation = 'source-over';
+      riverSkyboxReady = true;
+    };
+
+    sources.forEach((item, idx) => {
+      const img = new Image();
+      img.onload = () => { imgs[idx] = img; done++; rebuildPanorama(); };
+      img.onerror = () => { done++; };
+      img.src = item.src;
+    });
+  }
+  loadRiverSkybox();
+
   function makeCanvas(w, h, drawFn) {
     const c = document.createElement('canvas');
     c.width = w;
@@ -5655,8 +5742,49 @@
       }
     }
 
-    // Multi-Layer Parallax Atmospheric Mountain Ridges (GTA 6 Aerial Perspective!)
-    if (horizon > -120 && horizon < H + 120) {
+    // 1B. REAL 360° PHOTOGRAPHIC SNOW-MOUNTAIN SKYBOX ON YALU & TUMEN RIVERS!
+    const usePhotoRiverBg = riverSkyboxReady && (z.riverType === 'yalu' || z.riverType === 'tumen') && state.indoorBlend < 0.92;
+    if (usePhotoRiverBg && horizon > -40) {
+      const pW = RIVER_SKYBOX.width, pH = RIVER_SKYBOX.height;
+      const normYaw = (((p.angle + Math.PI * 0.5) / (Math.PI * 2)) % 1 + 1) % 1;
+      const viewSpan = clamp((activeFov / (Math.PI * 2)) * pW, 200, pW);
+      const srcX = ((normYaw * pW - viewSpan * 0.5) % pW + pW) % pW;
+      const bandH = Math.max(H * 0.64, 340);
+      const destY = horizon - bandH + 16;
+
+      ctx.save();
+      ctx.globalAlpha = clamp(1 - state.indoorBlend, 0, 1);
+      if (srcX + viewSpan <= pW) {
+        ctx.drawImage(RIVER_SKYBOX, srcX, 0, viewSpan, pH, 0, destY, W, bandH);
+      } else {
+        const firstW = pW - srcX;
+        const firstDestW = Math.ceil((firstW / viewSpan) * W);
+        const secondW = viewSpan - firstW;
+        ctx.drawImage(RIVER_SKYBOX, srcX, 0, firstW, pH, 0, destY, firstDestW + 1, bandH);
+        ctx.drawImage(RIVER_SKYBOX, 0, 0, secondW, pH, firstDestW, destY, W - firstDestW + 1, bandH);
+      }
+      // Dynamic Day / Sunset Alpenglow / Moonlit Night atmospheric tint over the real mountain photos!
+      if (dayF < 0.82) {
+        const nightTint = clamp((0.82 - dayF) / 0.82, 0, 1) * 0.66;
+        ctx.fillStyle = `rgba(9, 20, 42, ${nightTint.toFixed(3)})`;
+        ctx.fillRect(0, Math.max(0, destY), W, Math.min(H, horizon + 18) - Math.max(0, destY));
+      }
+      if (sunsetAmt > 0.08) {
+        ctx.fillStyle = `rgba(255, 128, 64, ${(sunsetAmt * 0.24).toFixed(3)})`;
+        ctx.fillRect(0, Math.max(0, destY), W, Math.min(H, horizon + 18) - Math.max(0, destY));
+      }
+      // Soft icy horizon mist blending the real snow mountains seamlessly into the 3D river water
+      const mistH = 44;
+      const mistG = ctx.createLinearGradient(0, horizon - mistH, 0, horizon + 14);
+      mistG.addColorStop(0, 'rgba(180, 210, 232, 0)');
+      mistG.addColorStop(1, `rgba(${Math.round(horRGB[0])},${Math.round(horRGB[1])},${Math.round(horRGB[2])},0.62)`);
+      ctx.fillStyle = mistG;
+      ctx.fillRect(0, horizon - mistH, W, mistH + 16);
+      ctx.restore();
+    }
+
+    // Multi-Layer Parallax Atmospheric Mountain Ridges (GTA 6 Aerial Perspective — skipped when real photo skybox is active!)
+    if (!usePhotoRiverBg && horizon > -120 && horizon < H + 120) {
       const mLayers = [
         { amp: 46, freq1: 2.1, freq2: 5.2, off: 0.4, night: [22, 34, 54], day: [132, 160, 188], sunset: [188, 126, 98] },
         { amp: 32, freq1: 3.1, freq2: 7.4, off: 1.7, night: [16, 26, 42], day: [102, 128, 156], sunset: [136, 86, 76] },
