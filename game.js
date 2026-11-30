@@ -59,6 +59,8 @@
     zoneName: document.getElementById('zone-name'),
     dateBadge: document.getElementById('date-badge'),
     clockBadge: document.getElementById('clock-badge'),
+    wantedBar: document.getElementById('wanted-bar'),
+    wantedStars: document.querySelectorAll('#wanted-stars .w-star'),
     hpBar: document.getElementById('hp-bar'),
     hpText: document.getElementById('hp-text'),
     staBar: document.getElementById('sta-bar'),
@@ -590,6 +592,46 @@
       // Terracotta base plinth
       g.fillStyle = '#8c4b32'; g.fillRect(0, h - 8, w, 8);
     });
+
+    // GTA 6 NEXT-GEN PBR 128x128 WALL TEXTURE ENHANCER:
+    // Automatically upscales every wall texture to 128x128 with realistic weathering,
+    // rainwater grime streaks, micro-cracks, roofline shadow & ground-contact ambient occlusion!
+    for (const key of Object.keys(WALL_TEX)) {
+      const src = WALL_TEX[key];
+      WALL_TEX[key] = makeCanvas(128, 128, (g, w, h) => {
+        g.imageSmoothingEnabled = true;
+        g.drawImage(src, 0, 0, w, h);
+        // Subtle roofline overhang ambient occlusion shadow
+        const topAO = g.createLinearGradient(0, 0, 0, 18);
+        topAO.addColorStop(0, 'rgba(0, 0, 0, 0.34)');
+        topAO.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        g.fillStyle = topAO; g.fillRect(0, 0, w, 18);
+        // Realistic ground-contact damp grime & ambient occlusion along base
+        const botAO = g.createLinearGradient(0, h - 26, 0, h);
+        botAO.addColorStop(0, 'rgba(12, 16, 14, 0)');
+        botAO.addColorStop(0.65, 'rgba(14, 20, 16, 0.22)');
+        botAO.addColorStop(1, 'rgba(6, 10, 8, 0.52)');
+        g.fillStyle = botAO; g.fillRect(0, h - 26, w, 26);
+        // Realistic rainwater drip streaks & fine weathered cracks
+        let seed = key.split('').reduce((a, ch) => a + ch.charCodeAt(0) * 31, 17);
+        const prand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+        for (let i = 0; i < 14; i++) {
+          const sx = Math.floor(prand() * w);
+          const sy = Math.floor(prand() * 34);
+          const sh = 24 + Math.floor(prand() * 68);
+          g.fillStyle = `rgba(10, 14, 18, ${(0.04 + prand() * 0.08).toFixed(3)})`;
+          g.fillRect(sx, sy, 1 + Math.floor(prand() * 2), sh);
+        }
+        // Subtle sunlit diagonal bevel highlight for tactile surface depth
+        g.strokeStyle = 'rgba(255, 250, 235, 0.09)';
+        g.lineWidth = 1;
+        for (let i = 0; i < 5; i++) {
+          const cx = prand() * w, cy = 18 + prand() * (h - 40);
+          g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + (prand() - 0.5) * 14, cy + 8 + prand() * 14); g.stroke();
+        }
+        addSurfaceGrain(g, w, h, 11);
+      });
+    }
 
     // --- BILLBOARD SPRITES ---
     function drawHumanoid(g, opts) {
@@ -2470,6 +2512,14 @@
       punchHand: 0, // 0 = left jab, 1 = right cross!
       shells: [],
       gunSmokes: [],
+      tracers: [],
+      particles3d: [],
+      bloodPools: [],
+      camShake: 0,
+      camRoll: 0,
+      wantedStars: 0,
+      wantedTimer: 0,
+      wantedCooldown: 0,
       bobPhase: 0,
       bobAmp: 0,
       stats: { moneyCollected: 0, guardsEliminated: 0, guardsBribed: 0, alliesRecruited: 0, weaponsLooted: 0 },
@@ -2507,6 +2557,14 @@
         x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
         r: rand(1.1, 2.5), vx: rand(-26, -8), vy: rand(35, 80), alpha: rand(0.25, 0.7),
       })),
+      rain: Array.from({ length: 95 }, () => ({
+        x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+        len: rand(16, 32), vx: rand(-70, -40), vy: rand(520, 780), alpha: rand(0.16, 0.42),
+      })),
+      dustMotes: Array.from({ length: 42 }, () => ({
+        x: Math.random() * window.innerWidth, y: Math.random() * window.innerHeight,
+        r: rand(1.0, 2.4), vx: rand(-12, 18), vy: rand(-10, 12), phase: rand(0, 6.28),
+      })),
       nearestInteract: null,
     };
 
@@ -2536,7 +2594,15 @@
     state.bullets = [];
     state.allyBullets = [];
     state.ragdolls = [];
+    state.tracers = [];
+    state.particles3d = [];
+    state.bloodPools = [];
     state.alarmTimer = 0;
+    state.wantedStars = 0;
+    state.wantedTimer = 0;
+    state.wantedCooldown = 0;
+    state.camShake = 0;
+    state.camRoll = 0;
     state.waterSink = 0;
     state.grassDepth = 0;
     state.indoorBlend = 0;
@@ -2878,6 +2944,74 @@
     return best;
   }
 
+  // =========================================================================
+  // GTA 6 REALISTIC BALLISTICS: 3D TRACERS, IMPACT PARTICLES, BLOOD POOLS & WANTED HEAT
+  // =========================================================================
+  function spawnImpactParticles(wx, wy, wz, kind = 'blood', count = 10) {
+    if (!state || !state.particles3d) return;
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = kind === 'spark' ? rand(1.8, 5.2) : kind === 'blood' ? rand(0.9, 3.4) : rand(0.6, 2.4);
+      state.particles3d.push({
+        x: wx + rand(-0.06, 0.06),
+        y: wy + rand(-0.06, 0.06),
+        z: clamp(wz + rand(-0.12, 0.14), 0.08, 2.6),
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd,
+        vz: kind === 'spark' ? rand(1.4, 4.2) : kind === 'blood' ? rand(0.6, 2.8) : rand(0.4, 1.9),
+        size: kind === 'dust' ? rand(0.055, 0.11) : kind === 'spark' ? rand(0.024, 0.045) : rand(0.03, 0.065),
+        kind,
+        life: kind === 'dust' ? rand(0.35, 0.65) : kind === 'spark' ? rand(0.22, 0.45) : rand(0.32, 0.62),
+        maxLife: 0.65,
+      });
+    }
+    if (state.particles3d.length > 140) state.particles3d.splice(0, state.particles3d.length - 140);
+  }
+
+  function spawnBloodPool(wx, wy) {
+    if (!state || !state.bloodPools) return;
+    state.bloodPools.push({ x: wx, y: wy, r: 0.08, maxR: rand(0.42, 0.68), alpha: 0.72 });
+    if (state.bloodPools.length > 26) state.bloodPools.shift();
+  }
+
+  function spawnPlayerTracer(endX, endY, endZ, isBolt = false) {
+    if (!state || !state.tracers) return;
+    const p = state.player;
+    const rightX = -Math.sin(p.angle), rightY = Math.cos(p.angle);
+    const sx = p.x + Math.cos(p.angle) * 0.42 + rightX * (state.adsBlend > 0.5 ? 0.02 : 0.14);
+    const sy = p.y + Math.sin(p.angle) * 0.42 + rightY * (state.adsBlend > 0.5 ? 0.02 : 0.14);
+    state.tracers.push({
+      x1: sx, y1: sy, z1: 0.44 - state.waterSink * 0.18,
+      x2: endX, y2: endY, z2: endZ,
+      life: isBolt ? 0.18 : 0.11,
+      maxLife: isBolt ? 0.18 : 0.11,
+      color: isBolt ? '#63f5b2' : '#ffe38a',
+    });
+  }
+
+  function raycastWallImpact(aimAng, maxRange) {
+    const p = state.player;
+    const dx = Math.cos(aimAng), dy = Math.sin(aimAng);
+    for (let d = 0.35; d <= maxRange; d += 0.18) {
+      const tx = p.x + dx * d, ty = p.y + dy * d;
+      if (isSolidCell(cellAt(tx, ty))) {
+        return { x: p.x + dx * Math.max(0.25, d - 0.14), y: p.y + dy * Math.max(0.25, d - 0.14), hitWall: true };
+      }
+    }
+    return { x: p.x + dx * maxRange, y: p.y + dy * maxRange, hitWall: false };
+  }
+
+  function raiseWanted(minStars, duration = 18) {
+    if (!state) return;
+    const next = clamp(Math.max(state.wantedStars || 0, minStars), 0, 5);
+    if (next > (state.wantedStars || 0)) {
+      state.wantedStars = next;
+      pushFeed(`★ WANTED LEVEL ${'★'.repeat(next)}${'☆'.repeat(5 - next)}`, '#ff5a69');
+    }
+    state.wantedTimer = Math.max(state.wantedTimer || 0, isOutsideNorthKorea() ? duration * 0.55 : duration);
+    state.wantedCooldown = 0;
+  }
+
   function kickRagdoll(rg, weaponId) {
     const p = state.player;
     const ang = Math.atan2(rg.y - p.y, rg.x - p.x) + rand(-0.18, 0.18);
@@ -2931,6 +3065,10 @@
         obj.provoked = false;
         obj.hp = 0;
         state.stats.guardsEliminated++;
+        spawnImpactParticles(obj.x, obj.y, 1.72, 'blood', 14);
+        spawnImpactParticles(obj.x, obj.y, 1.62, 'spark', 12);
+        spawnBloodPool(obj.x, obj.y);
+        raiseWanted(Math.min(5, Math.max(3, (state.wantedStars || 0) + 1)), 22);
         if (state.lastShotTarget && state.lastShotTarget.obj === obj) state.lastShotTarget = null;
         // Launch the dead watchtower sniper's 3D ragdoll right off the elevated deck to the ground!
         spawnRagdoll(
@@ -3015,6 +3153,8 @@
         renderAllyPanel();
       }
       spawnRagdoll(obj, weaponId, { coat, hat });
+      spawnImpactParticles(obj.x, obj.y, 0.56, 'blood', 12);
+      spawnBloodPool(obj.x, obj.y);
       z.pickups.push({ x: obj.x + 0.15, y: obj.y + 0.1, kind: 'money', amount: cash });
       pushFeed(`☠ Eliminated ${label} (+$${cash}) — you can push their corpse!`, '#ff8c95');
     } else if (cat === 'wanderer') {
@@ -3082,6 +3222,7 @@
       state.playerFireActive = Math.max(0.65, w.cooldown + 0.35);
       state.recoil = w.recoil || 0.7;
       state.pitchKick = Math.min(26, state.pitchKick + (w.recoil || 0.7) * 14);
+      state.camShake = Math.min(1.0, (state.camShake || 0) + (w.id === 7 ? 0.55 : w.id === 9 || w.id === 3 ? 0.45 : w.id === 10 ? 0.12 : 0.22));
       if (w.id === 7) state.pumpAnim = 1.0; // Combat Shotgun pump
       state.muzzleFlash = w.flash || 0;
       if (SFX[w.sfx]) SFX[w.sfx]();
@@ -3121,8 +3262,18 @@
         const aimAng = normAngle(p.angle + spreadOff);
         const hit = findHitPersonOrCorpse(aimAng, w.range, false);
         if (hit) {
+          const tz = hit.cat === 'watchtower' ? 1.72 : hit.cat === 'corpse' ? 0.14 : 0.56;
+          spawnPlayerTracer(hit.obj.x, hit.obj.y, tz, w.id === 10);
+          spawnImpactParticles(hit.obj.x, hit.obj.y, tz, hit.cat === 'target' ? 'spark' : 'blood', hit.cat === 'watchtower' ? 10 : 8);
           // Player's bullets/bolts ALWAYS one-shot kill any living target!
           damageAnyTarget(hit, 9999, w.id);
+        } else {
+          const wallHit = raycastWallImpact(aimAng, Math.min(w.range, 24));
+          spawnPlayerTracer(wallHit.x, wallHit.y, clamp(0.50 + p.pitch * 0.42, 0.12, 1.35), w.id === 10);
+          if (wallHit.hitWall) {
+            spawnImpactParticles(wallHit.x, wallHit.y, clamp(0.50 + p.pitch * 0.32, 0.15, 0.95), 'dust', w.type === 'shotgun' ? 4 : 7);
+            spawnImpactParticles(wallHit.x, wallHit.y, clamp(0.50 + p.pitch * 0.32, 0.15, 0.95), 'spark', 4);
+          }
         }
       }
       updateWeaponBar();
@@ -3381,9 +3532,15 @@
     if (e.hp <= 0) {
       const idx = state.zone.enemies.indexOf(e);
       if (idx !== -1) state.zone.enemies.splice(idx, 1);
-      if (e.kind !== 'snitch') state.stats.guardsEliminated++;
+      if (e.kind !== 'snitch') {
+        state.stats.guardsEliminated++;
+        const nextStar = state.stats.guardsEliminated >= 6 ? 5 : state.stats.guardsEliminated >= 4 ? 4 : 3;
+        raiseWanted(nextStar, 22);
+      }
       // Launch articulated 3D ragdoll with current weapon knockback!
       spawnRagdoll(e, state.player.weaponIdx);
+      spawnImpactParticles(e.x, e.y, 0.56, 'blood', 14);
+      spawnBloodPool(e.x, e.y);
       const cashDrop = e.kind === 'heavy' ? 55 : e.kind === 'officer' ? 50 : 30;
       state.zone.pickups.push({ x: e.x + 0.18, y: e.y + 0.12, kind: 'money', amount: cashDrop });
 
@@ -3438,6 +3595,7 @@
       if (wasCalm) {
         SFX.alarm();
         state.alarmTimer = Math.max(state.alarmTimer, 6.0);
+        raiseWanted(2, 16);
         pushFeed('⚠ GUARD PROVOKED! Guards are attacking you!', '#ff5a69');
       }
       for (const other of state.zone.enemies) {
@@ -3867,6 +4025,7 @@
     if (state.slashAnim > 0) state.slashAnim = Math.max(0, state.slashAnim - dt * 4.5);
     if (state.punchAnim > 0) state.punchAnim = Math.max(0, state.punchAnim - dt * 5.2);
     if (state.tackleStun > 0) state.tackleStun = Math.max(0, state.tackleStun - dt);
+    if (state.camShake > 0) state.camShake = Math.max(0, state.camShake - dt * 2.8);
     if (state.playerFireActive > 0) state.playerFireActive = Math.max(0, state.playerFireActive - dt);
     if (state.speech) {
       state.speech.timer -= dt;
@@ -3975,6 +4134,10 @@
     if (keys['KeyS']) fwd -= 1;
     if (keys['KeyD']) strafe += 1;
     if (keys['KeyA']) strafe -= 1;
+
+    // Realistic weighted GTA-style strafe camera tilt!
+    const targetRoll = -strafe * 0.017;
+    state.camRoll = (state.camRoll || 0) + (targetRoll - (state.camRoll || 0)) * Math.min(1, dt * 8.5);
 
     const moving = fwd !== 0 || strafe !== 0;
     const sprinting = moving && (keys['ShiftLeft'] || keys['ShiftRight']) && p.stamina > 5;
@@ -4588,6 +4751,59 @@
       if (s.x < 0) s.x = canvas.width;
       if (s.y > canvas.height) { s.y = 0; s.x = Math.random() * canvas.width; }
     }
+    for (const rn of (state.rain || [])) {
+      rn.x += rn.vx * dt; rn.y += rn.vy * dt;
+      if (rn.x < -20) rn.x = canvas.width + 20;
+      if (rn.y > canvas.height + 20) { rn.y = -20; rn.x = Math.random() * (canvas.width + 60); }
+    }
+    for (const dm of (state.dustMotes || [])) {
+      dm.x += (dm.vx + Math.sin(state.time * 0.9 + dm.phase) * 10) * dt;
+      dm.y += (dm.vy + Math.cos(state.time * 0.7 + dm.phase) * 8) * dt;
+      if (dm.x < 0) dm.x = canvas.width; else if (dm.x > canvas.width) dm.x = 0;
+      if (dm.y < 0) dm.y = canvas.height; else if (dm.y > canvas.height) dm.y = 0;
+    }
+    // Update 3D Bullet Tracers, Impact Particles & Expanding Ground Blood Pools!
+    for (let i = (state.tracers || []).length - 1; i >= 0; i--) {
+      state.tracers[i].life -= dt;
+      if (state.tracers[i].life <= 0) state.tracers.splice(i, 1);
+    }
+    for (let i = (state.particles3d || []).length - 1; i >= 0; i--) {
+      const pt = state.particles3d[i];
+      pt.x += pt.vx * dt; pt.y += pt.vy * dt;
+      pt.vz -= (pt.kind === 'dust' ? 2.5 : 11.5) * dt;
+      pt.z = Math.max(0.02, pt.z + pt.vz * dt);
+      if (pt.z <= 0.02) { pt.vx *= 0.4; pt.vy *= 0.4; pt.vz = 0; }
+      pt.life -= dt;
+      if (pt.life <= 0) state.particles3d.splice(i, 1);
+    }
+    for (const bp of (state.bloodPools || [])) {
+      if (bp.r < bp.maxR) bp.r = Math.min(bp.maxR, bp.r + dt * 0.52);
+    }
+    // GTA 6 WANTED STARS HEAT DECAY & EVASION!
+    if (state.weaponSpotTimer > 2.2 && (state.wantedStars || 0) < 1) {
+      raiseWanted(1, 10);
+    }
+    if (state.alarmTimer > 0 && (state.wantedStars || 0) < 2 && !isOutsideNorthKorea()) {
+      state.wantedStars = Math.max(state.wantedStars || 0, 2);
+      state.wantedTimer = Math.max(state.wantedTimer || 0, 12);
+    }
+    if (state.wantedStars > 0) {
+      const hiddenBonus = (p.inIndoors || p.inTallGrass || p.inSmoke) ? 2.2 : 1.0;
+      const countryBonus = isOutsideNorthKorea() ? 1.8 : 1.0;
+      if (state.alarmTimer <= 0) {
+        state.wantedTimer -= dt * hiddenBonus * countryBonus;
+        if (state.wantedTimer <= 0) {
+          state.wantedStars = Math.max(0, state.wantedStars - 1);
+          if (state.wantedStars > 0) {
+            state.wantedTimer = isOutsideNorthKorea() ? 6.5 : 10.5;
+          } else {
+            pushFeed('✓ WANTED LEVEL CLEARED — HEAT EVADED!', '#5ef2a5');
+          }
+        }
+      } else {
+        state.wantedTimer = Math.max(state.wantedTimer, 6.0);
+      }
+    }
 
     // -----------------------------------------------------------------------
     // STAGE TRANSITION / 5-CHAPTER STORY CAMPAIGN CUTSCENES / FREEDOM VICTORY
@@ -4673,6 +4889,8 @@
     const effDmg = (p.holstered && rightMouseDown) ? Math.max(2, Math.round(dmg * 0.6)) : dmg;
     p.hp = Math.max(0, p.hp - effDmg);
     state.damageFlashVal = 0.85; ui.damageFlash.style.opacity = '0.85';
+    state.camShake = Math.min(1.0, (state.camShake || 0) + 0.65);
+    state.camRoll = (state.camRoll || 0) + (Math.random() < 0.5 ? -0.045 : 0.045);
     SFX.hurt();
     if (p.hp <= 0) endGame(false);
   }
@@ -4689,20 +4907,24 @@
     const isStoryMode = state.riverChoice === 'story';
     if (victory) {
       SFX.victory();
+      ui.endTitle.classList.remove('wasted-title');
+      ui.endTitle.classList.add('passed-title');
       ui.endBadge.textContent = isStoryMode
-        ? 'FULL ESCAPE STORY COMPLETE — SOUTH KOREA!'
-        : isVilMode ? 'CAMP 14 BREAKOUT COMPLETE' : `NO-HIT ${routeName.toUpperCase()} CROSSING COMPLETE`;
-      ui.endTitle.textContent = isStoryMode ? 'FREE IN SOUTH KOREA!' : 'FREEDOM REACHED!';
+        ? 'MISSION PASSED • SOUTH KOREA FREEDOM!'
+        : isVilMode ? 'MISSION PASSED • CAMP 14 BREAKOUT' : `MISSION PASSED • ${routeName.toUpperCase()}`;
+      ui.endTitle.textContent = isStoryMode ? 'MISSION PASSED!' : 'FREEDOM REACHED!';
       ui.endSubtitle.textContent = isStoryMode
-        ? 'You escaped Camp 14, survived being shot at the DMZ, learned from Tumen River repatriation, crossed the Yalu onto the night train to Yunnan, trekked through Laos into Thailand, and flew safely to South Korea!'
+        ? 'You escaped Camp 14, survived being shot at the DMZ, learned from Tumen River repatriation, crossed the Yalu onto the night train to Beijing & Yunnan, trekked through Laos into Thailand, and flew safely to South Korea!'
         : isVilMode
         ? 'You scavenged Camp 14 barracks by day, hid through the night curfew, claimed guard weapons, and broke past the electrified fence!'
         : `You escaped Camp 14, armed up from defeated guards, and crossed ${routeName} without getting hit by a single bullet!`;
     } else {
       SFX.gameover();
+      ui.endTitle.classList.remove('passed-title');
+      ui.endTitle.classList.add('wasted-title');
       ui.endBadge.textContent = `FALLEN IN ${state.zone.meta.name.toUpperCase()}`;
-      ui.endTitle.textContent = 'MISSION FAILED';
-      ui.endSubtitle.textContent = `You fell in ${state.zone.meta.name}. Knife guards to loot their weapons, hide inside barracks or Tall Grass at night, and use Smoke Bombs.`;
+      ui.endTitle.textContent = 'WASTED';
+      ui.endSubtitle.textContent = `You fell in ${state.zone.meta.name}. Your bullets one-shot guards & tower snipers — hide indoors or in Tall Grass to lose Wanted Stars, and use Smoke Bombs.`;
     }
 
     const mins = Math.floor(state.time / 60);
@@ -4740,6 +4962,14 @@
     ui.supplyVal.textContent = `${state.suppliesCollected}/${state.suppliesNeeded}`;
     ui.lightPill.classList.toggle('active', p.flashlight);
     ui.lightText.textContent = p.flashlight ? 'ON' : 'OFF';
+
+    // Update GTA 6 5-Star Wanted Heat Meter
+    if (ui.wantedBar && ui.wantedStars) {
+      const stars = state.wantedStars || 0;
+      ui.wantedBar.classList.toggle('wanted-hot', stars > 0 && state.alarmTimer > 0);
+      ui.wantedBar.classList.toggle('wanted-evade', stars > 0 && state.alarmTimer <= 0);
+      ui.wantedStars.forEach((el, idx) => el.classList.toggle('active', idx < stars));
+    }
 
     if (state.stageIdx === 0) {
       if (!state.nightCurfewStarted) {
@@ -4987,7 +5217,22 @@
           fl = Math.max(0, cx * cx * (1 - rowDist / 10)) * 55 * (1 - dayF);
         }
 
-        const fogR = lerp(8, 135, dayF), fogG = lerp(14, 162, dayF), fogB = lerp(24, 188, dayF);
+        // GTA 6 REALISTIC WET-SURFACE PUDDLE & SPECULAR SKY/NEON REFLECTIONS!
+        if (cell !== 2 && cell !== 6 && cell !== 9 && rowDist < 12.5) {
+          const puddle = Math.sin(fx * 1.35 + Math.cos(fy * 1.15) * 1.4) * Math.cos(fy * 1.25 - Math.sin(fx * 0.9) * 1.1);
+          if (puddle > 0.52) {
+            const pStrength = clamp((puddle - 0.52) * 2.1, 0, 0.52) * (1 - rowDist / 12.5);
+            const rippleSpec = Math.sin(fx * 14 + t * 3.2) * 0.5 + 0.5;
+            const skyRefR = lerp(24, 195, dayF) + rippleSpec * 26;
+            const skyRefG = lerp(42, 212, dayF) + rippleSpec * 22;
+            const skyRefB = lerp(74, 232, dayF) + rippleSpec * 18;
+            r = lerp(r, skyRefR, pStrength);
+            g = lerp(g, skyRefG, pStrength);
+            b = lerp(b, skyRefB, pStrength);
+          }
+        }
+
+        const fogR = lerp(10, 148, dayF), fogG = lerp(16, 174, dayF), fogB = lerp(28, 202, dayF);
         const idx = rowOff + x * 4;
         floorData[idx] = clamp(r * invFog + fogR * fog + fl, 0, 255);
         floorData[idx + 1] = clamp(g * invFog + fogG * fog + fl * 0.92, 0, 255);
@@ -5017,6 +5262,20 @@
     const waveBob = state.waterSink * Math.sin(state.time * 3.5) * 6;
     const breathBob = Math.sin(state.time * 1.7) * 1.6 * (1 - state.adsBlend * 0.6);
     const horizon = Math.floor(H * (0.5 + state.waterSink * 0.08 + p.pitch) + state.pitchKick + Math.sin(state.bobPhase) * 4.2 * state.bobAmp + waveBob + breathBob);
+
+    // GTA 6 WEIGHTED CAMERA ROLL & TRAUMA SHAKE TRANSFORM
+    const shakeMag = (state.camShake || 0) * (state.camShake || 0) * 13;
+    const shakeX = shakeMag > 0.1 ? (Math.sin(state.time * 73) * shakeMag) : 0;
+    const shakeY = shakeMag > 0.1 ? (Math.cos(state.time * 89) * shakeMag * 0.8) : 0;
+    const rollAng = state.camRoll || 0;
+    const useCamXform = Math.abs(rollAng) > 0.0008 || shakeMag > 0.1;
+    if (useCamXform) {
+      ctx.save();
+      ctx.translate(W * 0.5 + shakeX, H * 0.5 + shakeY);
+      ctx.rotate(rollAng);
+      ctx.scale(1.032, 1.032);
+      ctx.translate(-W * 0.5, -H * 0.5);
+    }
 
     // 1. SKYBOX (FULL VERTICAL FREELOOK — OR COZY TIMBER CEILING WHEN INDOORS!)
     const skyTopNight = [6, 12, 24], skyTopDay = [56, 114, 178];
@@ -5079,15 +5338,25 @@
       }
     }
 
-    // Distant Mountains
-    if (horizon > -80 && horizon < H + 80) {
-      ctx.fillStyle = lerpRGB([13, 21, 34], [92, 118, 145], dayF);
-      ctx.beginPath(); ctx.moveTo(0, horizon + 2);
-      for (let x = 0; x <= W; x += 24) {
-        const rayA = p.angle - FOV / 2 + (x / W) * FOV;
-        ctx.lineTo(x, horizon - (24 + Math.sin(rayA * 3.0) * 15 + Math.cos(rayA * 7.0) * 10 + Math.sin(rayA * 13.0) * 4));
+    // Multi-Layer Parallax Atmospheric Mountain Ridges (GTA 6 Aerial Perspective!)
+    if (horizon > -120 && horizon < H + 120) {
+      const mLayers = [
+        { amp: 46, freq1: 2.1, freq2: 5.2, off: 0.4, night: [22, 34, 54], day: [132, 160, 188], sunset: [188, 126, 98] },
+        { amp: 32, freq1: 3.1, freq2: 7.4, off: 1.7, night: [16, 26, 42], day: [102, 128, 156], sunset: [136, 86, 76] },
+        { amp: 20, freq1: 4.5, freq2: 11.0, off: 3.1, night: [10, 18, 30], day: [72, 96, 118], sunset: [82, 54, 58] },
+      ];
+      for (const ml of mLayers) {
+        let col = [lerp(ml.night[0], ml.day[0], dayF), lerp(ml.night[1], ml.day[1], dayF), lerp(ml.night[2], ml.day[2], dayF)];
+        if (sunsetAmt > 0) col = col.map((v, i) => lerp(v, ml.sunset[i], sunsetAmt * 0.55));
+        ctx.fillStyle = `rgb(${Math.round(col[0])},${Math.round(col[1])},${Math.round(col[2])})`;
+        ctx.beginPath(); ctx.moveTo(0, horizon + 3);
+        for (let x = 0; x <= W; x += 20) {
+          const rayA = p.angle - FOV / 2 + (x / W) * FOV + ml.off;
+          const mh = ml.amp * 0.55 + Math.sin(rayA * ml.freq1) * ml.amp * 0.42 + Math.cos(rayA * ml.freq2) * ml.amp * 0.24 + Math.sin(rayA * 15.0) * 3.5;
+          ctx.lineTo(x, horizon - mh);
+        }
+        ctx.lineTo(W, horizon + 3); ctx.closePath(); ctx.fill();
       }
-      ctx.lineTo(W, horizon + 2); ctx.closePath(); ctx.fill();
     }
 
     // Cozy Indoor Timber Roof Ceiling when inside an enterable house!
@@ -5156,7 +5425,6 @@
 
       let wallX = side === 0 ? (p.y + rawDist * rayDirY) : (p.x + rawDist * rayDirX);
       wallX -= Math.floor(wallX);
-      const texX = clamp(Math.floor(wallX * TEX_SIZE), 0, TEX_SIZE - 1);
 
       let texKey = hit;
       if (z.wallTheme === 'china') {
@@ -5171,17 +5439,29 @@
         else if (hit === 7) texKey = dayF > 0.35 ? '7_day' : '7_night';
       }
       const tex = WALL_TEX[texKey] || WALL_TEX[2];
-      ctx.drawImage(tex, texX, 0, 1, TEX_SIZE, col * stripW, drawTop, stripW, lineH);
+      const tw = tex.width || TEX_SIZE, th = tex.height || TEX_SIZE;
+      const texX = clamp(Math.floor(wallX * tw), 0, tw - 1);
+      ctx.drawImage(tex, texX, 0, 1, th, col * stripW, drawTop, stripW, lineH);
 
       const centerFactor = 1 - Math.abs(camX);
-      const flashBoost = (p.flashlight && dayF < 0.75) ? Math.max(0, centerFactor * centerFactor * (1 - perpDist / 11)) * 0.38 : 0;
-      const muzzleBoost = state.muzzleFlash > 0 ? Math.max(0, (1 - perpDist / 9)) * 0.35 : 0;
-      const sideShade = side === 1 ? 0.14 : 0;
-      const fogDistDiv = lerp(15.5, 28, dayF);
-      const fog = clamp((perpDist / fogDistDiv) + sideShade - flashBoost - muzzleBoost, 0, lerp(0.88, 0.52, dayF));
+      const flashBoost = (p.flashlight && dayF < 0.75) ? Math.max(0, centerFactor * centerFactor * (1 - perpDist / 11)) * 0.42 : 0;
+      const muzzleBoost = state.muzzleFlash > 0 ? Math.max(0, (1 - perpDist / 9.5)) * 0.38 : 0;
+      const sideShade = side === 1 ? 0.16 : 0;
+      const fogDistDiv = lerp(16.0, 30.0, dayF);
+      const fog = clamp((perpDist / fogDistDiv) + sideShade - flashBoost - muzzleBoost, 0, lerp(0.86, 0.50, dayF));
       if (fog > 0.02) {
-        ctx.fillStyle = dayF > 0.4 ? `rgba(145, 175, 200, ${fog.toFixed(3)})` : `rgba(7, 12, 20, ${fog.toFixed(3)})`;
+        // Warm golden-hour atmospheric bounce on sunlit walls, cool twilight haze at night!
+        const fr = sunsetAmt > 0.15 ? Math.round(lerp(150, 212, sunsetAmt * 0.65)) : (dayF > 0.4 ? 148 : 8);
+        const fg = sunsetAmt > 0.15 ? Math.round(lerp(168, 138, sunsetAmt * 0.65)) : (dayF > 0.4 ? 176 : 14);
+        const fb = sunsetAmt > 0.15 ? Math.round(lerp(195, 112, sunsetAmt * 0.65)) : (dayF > 0.4 ? 204 : 26);
+        ctx.fillStyle = `rgba(${fr}, ${fg}, ${fb}, ${fog.toFixed(3)})`;
         ctx.fillRect(col * stripW, drawTop, stripW, lineH + 1);
+      }
+      // Realistic ground-contact ambient occlusion strip where wall meets the floor
+      if (perpDist < 12) {
+        const aoH = Math.max(3, lineH * 0.085);
+        ctx.fillStyle = `rgba(0, 0, 0, ${(0.28 * (1 - perpDist / 12)).toFixed(3)})`;
+        ctx.fillRect(col * stripW, drawTop + lineH - aoH, stripW, aoH + 1);
       }
     }
 
@@ -5495,25 +5775,182 @@
       }
     }
 
-    // 5. SNOWFALL (Only outdoors in winter stages — NOT in tropical Laos/Thailand!)
-    if (dayF < 0.75 && state.indoorBlend < 0.7 && !z.isTropical) {
-      ctx.fillStyle = '#e8f3ff';
-      const snowVis = (1 - dayF * 0.8) * (1 - state.indoorBlend);
-      for (const s of state.snow) {
-        ctx.globalAlpha = s.alpha * snowVis;
-        ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+    // 5. GTA 6 3D GROUND BLOOD POOLS, BULLET TRACERS & IMPACT PARTICLES
+    {
+      const cosP = Math.cos(p.angle), sinP = Math.sin(p.angle);
+      const eyeH = 0.504 - state.waterSink * 0.22;
+      const proj3d = (wx, wy, wz) => {
+        const dx = wx - p.x, dy = wy - p.y;
+        const cz = dx * cosP + dy * sinP;
+        if (cz <= 0.15) return null;
+        const cx = -dx * sinP + dy * cosP;
+        return { x: W * 0.5 + (cx / cz) * projPlaneDist, y: horizon - ((wz - eyeH) / cz) * projPlaneDist, z: cz };
+      };
+      // Persistent dark crimson blood pools under defeated enemies
+      for (const bp of (state.bloodPools || [])) {
+        const pt = proj3d(bp.x, bp.y, 0.015);
+        if (!pt || pt.z > 16) continue;
+        const col = clamp(Math.floor(pt.x / stripW), 0, numRays - 1);
+        if (pt.z >= zBuffer[col] + 0.15) continue;
+        const rx = clamp((projPlaneDist / pt.z) * bp.r, 4, 140);
+        const ry = rx * 0.34;
+        const gB = ctx.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, rx);
+        gB.addColorStop(0, `rgba(92, 8, 14, ${(bp.alpha * 0.92).toFixed(2)})`);
+        gB.addColorStop(0.65, `rgba(68, 5, 10, ${(bp.alpha * 0.68).toFixed(2)})`);
+        gB.addColorStop(1, 'rgba(45, 4, 8, 0)');
+        ctx.fillStyle = gB;
+        ctx.beginPath(); ctx.ellipse(pt.x, pt.y, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
       }
-      ctx.globalAlpha = 1;
+      // Blazing 3D Bullet Tracer Streaks
+      for (const tr of (state.tracers || [])) {
+        const p1 = proj3d(tr.x1, tr.y1, tr.z1);
+        const p2 = proj3d(tr.x2, tr.y2, tr.z2);
+        if (!p1 || !p2) continue;
+        const a = clamp(tr.life / tr.maxLife, 0, 1);
+        ctx.save();
+        ctx.globalAlpha = a * 0.92;
+        ctx.strokeStyle = tr.color;
+        ctx.lineWidth = clamp(3.2 * a, 1, 3.5);
+        ctx.shadowColor = tr.color; ctx.shadowBlur = 10;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y); ctx.stroke();
+        ctx.restore();
+      }
+      // 3D Gravity Impact Particles (blood droplets, hot sparks, concrete dust)
+      for (const pt of (state.particles3d || [])) {
+        const sp = proj3d(pt.x, pt.y, pt.z);
+        if (!sp || sp.z > 18) continue;
+        const col = clamp(Math.floor(sp.x / stripW), 0, numRays - 1);
+        if (sp.z >= zBuffer[col] + 0.15) continue;
+        const a = clamp(pt.life / pt.maxLife, 0, 1);
+        const rad = clamp((projPlaneDist / sp.z) * pt.size, 1.4, 18);
+        ctx.save();
+        ctx.globalAlpha = pt.kind === 'dust' ? a * 0.45 : a * 0.92;
+        if (pt.kind === 'blood') ctx.fillStyle = '#c41624';
+        else if (pt.kind === 'spark') { ctx.fillStyle = '#ffcf5c'; ctx.shadowColor = '#ff7b24'; ctx.shadowBlur = 8; }
+        else ctx.fillStyle = '#c7ccd4';
+        ctx.beginPath(); ctx.arc(sp.x, sp.y, rad, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      }
+    }
+
+    // 6. VOLUMETRIC GTA 6 SUN GOD-RAYS & ANAMORPHIC LENS FLARE (OUTDOORS DAY/SUNSET)
+    if (dayF > 0.2 && state.indoorBlend < 0.75) {
+      const sunRel = normAngle(-Math.PI * 0.65 - p.angle);
+      if (Math.abs(sunRel) < FOV * 0.65) {
+        const sx = (0.5 + sunRel / FOV) * W;
+        const sy = horizon - H * (0.04 + dayF * 0.28);
+        if (sy > -120 && sy < H + 80) {
+          const sunVis = clamp(1 - Math.abs(sunRel) / (FOV * 0.65), 0, 1) * (1 - state.indoorBlend) * clamp(dayF * 1.1, 0, 1);
+          ctx.save();
+          ctx.globalCompositeOperation = 'screen';
+          // Diagonal volumetric god-ray light shafts
+          for (let r = -2; r <= 2; r++) {
+            const ang = Math.PI * 0.5 + r * 0.26 + Math.sin(state.time * 0.4 + r) * 0.03;
+            const len = H * 0.92;
+            const rg = ctx.createLinearGradient(sx, sy, sx + Math.cos(ang) * len, sy + Math.sin(ang) * len);
+            rg.addColorStop(0, sunsetAmt > 0.25 ? `rgba(255, 180, 95, ${(0.18 * sunVis).toFixed(3)})` : `rgba(255, 244, 200, ${(0.14 * sunVis).toFixed(3)})`);
+            rg.addColorStop(1, 'rgba(255, 220, 150, 0)');
+            ctx.fillStyle = rg;
+            ctx.beginPath();
+            ctx.moveTo(sx, sy);
+            ctx.lineTo(sx + Math.cos(ang - 0.07) * len, sy + Math.sin(ang - 0.07) * len);
+            ctx.lineTo(sx + Math.cos(ang + 0.07) * len, sy + Math.sin(ang + 0.07) * len);
+            ctx.closePath(); ctx.fill();
+          }
+          // Cinematic horizontal anamorphic streak + bokeh flare rings toward screen center
+          const streak = ctx.createLinearGradient(sx - 240, sy, sx + 240, sy);
+          streak.addColorStop(0, 'rgba(255, 210, 140, 0)');
+          streak.addColorStop(0.5, `rgba(255, 232, 180, ${(0.32 * sunVis).toFixed(3)})`);
+          streak.addColorStop(1, 'rgba(255, 210, 140, 0)');
+          ctx.fillStyle = streak;
+          ctx.fillRect(sx - 240, sy - 3, 480, 6);
+          const dxC = W * 0.5 - sx, dyC = H * 0.5 - sy;
+          for (const [tF, radF, fr, fg, fb] of [[0.45, 26, 255, 195, 110], [0.85, 16, 130, 225, 255], [1.28, 38, 255, 160, 95]]) {
+            ctx.fillStyle = `rgba(${fr}, ${fg}, ${fb}, ${(0.16 * sunVis).toFixed(3)})`;
+            ctx.beginPath(); ctx.arc(sx + dxC * tF, sy + dyC * tF, radF, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+      }
+    }
+
+    // 7. DYNAMIC REGIONAL WEATHER: WINTER SNOW / LAOS MONSOON RAIN / BEIJING GOLDEN DUST MOTES
+    if (state.indoorBlend < 0.72) {
+      const outVis = 1 - state.indoorBlend;
+      if (z.wallTheme === 'laos' && dayF < 0.85) {
+        // Tropical Monsoon Rain Streaks
+        ctx.save();
+        ctx.strokeStyle = `rgba(195, 226, 255, ${(0.34 * outVis).toFixed(2)})`;
+        ctx.lineWidth = 1.25;
+        ctx.beginPath();
+        for (const rn of (state.rain || [])) {
+          ctx.moveTo(rn.x, rn.y);
+          ctx.lineTo(rn.x + rn.vx * 0.032, rn.y + rn.len);
+        }
+        ctx.stroke();
+        ctx.restore();
+      } else if (!z.isTropical && dayF < 0.75) {
+        // North Korea Winter Snowfall
+        ctx.fillStyle = '#e8f3ff';
+        const snowVis = (1 - dayF * 0.8) * outVis;
+        for (const s of state.snow) {
+          ctx.globalAlpha = s.alpha * snowVis;
+          ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      } else if (dayF > 0.35) {
+        // Floating Sunlit Golden Dust Motes (Beijing & Sunny Day)
+        ctx.save();
+        for (const dm of (state.dustMotes || [])) {
+          const glow = 0.25 + 0.25 * Math.sin(state.time * 2.2 + dm.phase);
+          ctx.fillStyle = `rgba(255, 236, 178, ${(glow * outVis * dayF).toFixed(3)})`;
+          ctx.beginPath(); ctx.arc(dm.x, dm.y, dm.r, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      }
     }
 
     if (p.inSmoke) { ctx.fillStyle = 'rgba(185, 198, 214, 0.36)'; ctx.fillRect(0, 0, W, H); }
 
+    if (useCamXform) ctx.restore();
+
     renderWeaponViewmodel(W, H);
 
-    const vigAlpha = state.alarmTimer > 0 ? 0.42 : lerp(0.5, 0.14, dayF);
-    const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.76);
+    // 8. GTA 6 CINEMATIC POST-PROCESSING: GOLDEN-HOUR GRADE, SPRINT LINES, VIGNETTE & LOW-HP PULSE
+    if (sunsetAmt > 0.12 && state.indoorBlend < 0.6) {
+      ctx.fillStyle = `rgba(255, 138, 62, ${(sunsetAmt * 0.08 * (1 - state.indoorBlend)).toFixed(3)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+    if (state.sprintBlend > 0.25) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(235, 245, 255, ${(state.sprintBlend * 0.14).toFixed(3)})`;
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i < 14; i++) {
+        const a = (i / 14) * Math.PI * 2 + Math.sin(state.time * 5 + i) * 0.04;
+        const r1 = Math.min(W, H) * 0.44, r2 = Math.max(W, H) * 0.72;
+        ctx.beginPath();
+        ctx.moveTo(W * 0.5 + Math.cos(a) * r1, H * 0.5 + Math.sin(a) * r1);
+        ctx.lineTo(W * 0.5 + Math.cos(a) * r2, H * 0.5 + Math.sin(a) * r2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    const lowHpPulse = p.hp <= 34 ? (0.18 + 0.16 * Math.sin(state.time * 7.5)) : 0;
+    const isWantedFlash = (state.wantedStars || 0) >= 2 && state.alarmTimer > 0;
+    const vigAlpha = Math.max(lowHpPulse, isWantedFlash ? 0.42 : lerp(0.50, 0.18, dayF));
+    const vig = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.34, W / 2, H / 2, Math.max(W, H) * 0.76);
     vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, state.alarmTimer > 0 ? `rgba(95, 6, 15, ${vigAlpha})` : `rgba(4, 9, 16, ${vigAlpha})`);
+    if (lowHpPulse > 0.1) {
+      vig.addColorStop(1, `rgba(145, 8, 18, ${(vigAlpha + 0.16).toFixed(2)})`);
+    } else if (isWantedFlash) {
+      const sirenBlue = Math.sin(state.time * 11) > 0;
+      vig.addColorStop(1, sirenBlue ? `rgba(14, 46, 128, ${vigAlpha.toFixed(2)})` : `rgba(128, 12, 24, ${vigAlpha.toFixed(2)})`);
+    } else {
+      vig.addColorStop(1, `rgba(4, 9, 16, ${vigAlpha.toFixed(2)})`);
+    }
     ctx.fillStyle = vig; ctx.fillRect(0, 0, W, H);
 
     renderCompass();
@@ -7231,6 +7668,17 @@
     miniCtx.beginPath(); miniCtx.moveTo(p.x * sx, p.y * sy);
     miniCtx.arc(p.x * sx, p.y * sy, 22, p.angle - FOV / 2, p.angle + FOV / 2); miniCtx.closePath(); miniCtx.fill();
     miniCtx.fillStyle = '#ffffff'; miniCtx.beginPath(); miniCtx.arc(p.x * sx, p.y * sy, 3.2, 0, Math.PI * 2); miniCtx.fill();
+
+    // GTA 6 Police Radar Siren Pulse Rim when Wanted!
+    if ((state.wantedStars || 0) > 0) {
+      const sirenBlue = Math.sin(state.time * 10) > 0;
+      const isActiveAlarm = state.alarmTimer > 0;
+      miniCtx.strokeStyle = isActiveAlarm
+        ? (sirenBlue ? 'rgba(56, 158, 255, 0.85)' : 'rgba(255, 48, 68, 0.85)')
+        : 'rgba(255, 220, 120, 0.55)';
+      miniCtx.lineWidth = isActiveAlarm ? 3.5 : 2;
+      miniCtx.strokeRect(1.5, 1.5, mw - 3, mh - 3);
+    }
   }
 
   // =========================================================================
