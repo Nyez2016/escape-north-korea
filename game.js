@@ -2672,18 +2672,6 @@
     state.hitmarkerTimer = 0.14;
     SFX.hit();
 
-    // Nearby witnessing guards react immediately!
-    for (const g of state.zone.enemies) {
-      if (g.state === 'bribed') continue;
-      if (dist(g.x, g.y, obj.x, obj.y) < 9.5 && hasLineOfSight(g.x, g.y, obj.x, obj.y, true)) {
-        g.provoked = true;
-        g.state = 'alert';
-        g.targetX = state.player.x;
-        g.targetY = state.player.y;
-        g.alertTimer = 14.0;
-      }
-    }
-
     if (obj.hp <= 0) {
       const z = state.zone;
       let coat = '#5c6873', hat = '#323a42', label = obj.name || obj.label || 'Civilian', cash = 25;
