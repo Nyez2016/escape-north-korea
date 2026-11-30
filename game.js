@@ -659,6 +659,66 @@
       g.strokeStyle = '#4a3220'; g.lineWidth = 2; g.strokeRect(20, 14, 24, 18);
     });
 
+    // 13: KAECHON MOUNTAIN CLIFF ROCK (Rugged stratified granite, alpine moss & snow-dusted ledges!)
+    WALL_TEX[13] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      g.fillStyle = '#565d66'; g.fillRect(0, 0, w, h);
+      // Angular rock strata facets
+      g.fillStyle = '#6c7480';
+      g.beginPath(); g.moveTo(0, 14); g.lineTo(24, 6); g.lineTo(44, 18); g.lineTo(64, 10); g.lineTo(64, 34); g.lineTo(36, 42); g.lineTo(0, 30); g.closePath(); g.fill();
+      g.fillStyle = '#41474f';
+      g.beginPath(); g.moveTo(0, 32); g.lineTo(28, 40); g.lineTo(52, 28); g.lineTo(64, 36); g.lineTo(64, 64); g.lineTo(0, 64); g.closePath(); g.fill();
+      // Jagged crevice shadows
+      g.strokeStyle = '#24282e'; g.lineWidth = 2;
+      g.beginPath(); g.moveTo(10, 0); g.lineTo(18, 22); g.lineTo(8, 44); g.lineTo(20, 64); g.stroke();
+      g.beginPath(); g.moveTo(42, 0); g.lineTo(36, 28); g.lineTo(48, 52); g.lineTo(44, 64); g.stroke();
+      // Snow-dusted upper crag ledges & alpine moss at lower base
+      g.fillStyle = 'rgba(235, 244, 255, 0.78)';
+      g.fillRect(0, 0, w, 6);
+      g.beginPath(); g.moveTo(0, 6); g.lineTo(14, 13); g.lineTo(28, 8); g.lineTo(46, 15); g.lineTo(64, 7); g.lineTo(64, 0); g.lineTo(0, 0); g.closePath(); g.fill();
+      g.fillStyle = 'rgba(54, 82, 48, 0.45)';
+      g.fillRect(0, 52, w, 12);
+    });
+
+    // GTA 6 NEXT-GEN PBR 128x128 WALL TEXTURE ENHANCER:
+    // Automatically upscales every wall texture to 128x128 with realistic weathering,
+    // rainwater grime streaks, micro-cracks, roofline shadow & ground-contact ambient occlusion!
+    for (const key of Object.keys(WALL_TEX)) {
+      const src = WALL_TEX[key];
+      WALL_TEX[key] = makeCanvas(128, 128, (g, w, h) => {
+        g.imageSmoothingEnabled = true;
+        g.drawImage(src, 0, 0, w, h);
+        // Subtle roofline overhang ambient occlusion shadow
+        const topAO = g.createLinearGradient(0, 0, 0, 18);
+        topAO.addColorStop(0, 'rgba(0, 0, 0, 0.34)');
+        topAO.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        g.fillStyle = topAO; g.fillRect(0, 0, w, 18);
+        // Realistic ground-contact damp grime & ambient occlusion along base
+        const botAO = g.createLinearGradient(0, h - 26, 0, h);
+        botAO.addColorStop(0, 'rgba(12, 16, 14, 0)');
+        botAO.addColorStop(0.65, 'rgba(14, 20, 16, 0.22)');
+        botAO.addColorStop(1, 'rgba(6, 10, 8, 0.52)');
+        g.fillStyle = botAO; g.fillRect(0, h - 26, w, 26);
+        // Realistic rainwater drip streaks & fine weathered cracks
+        let seed = key.split('').reduce((a, ch) => a + ch.charCodeAt(0) * 31, 17);
+        const prand = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+        for (let i = 0; i < 14; i++) {
+          const sx = Math.floor(prand() * w);
+          const sy = Math.floor(prand() * 34);
+          const sh = 24 + Math.floor(prand() * 68);
+          g.fillStyle = `rgba(10, 14, 18, ${(0.04 + prand() * 0.08).toFixed(3)})`;
+          g.fillRect(sx, sy, 1 + Math.floor(prand() * 2), sh);
+        }
+        // Subtle sunlit diagonal bevel highlight for tactile surface depth
+        g.strokeStyle = 'rgba(255, 250, 235, 0.09)';
+        g.lineWidth = 1;
+        for (let i = 0; i < 5; i++) {
+          const cx = prand() * w, cy = 18 + prand() * (h - 40);
+          g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + (prand() - 0.5) * 14, cy + 8 + prand() * 14); g.stroke();
+        }
+        addSurfaceGrain(g, w, h, 11);
+      });
+    }
+
     // GTA 6 NEXT-GEN PBR 128x128 WALL TEXTURE ENHANCER:
     // Automatically upscales every wall texture to 128x128 with realistic weathering,
     // rainwater grime streaks, micro-cracks, roofline shadow & ground-contact ambient occlusion!
@@ -1571,8 +1631,27 @@
         paintRect(floorGrid, 18, 30, 37, 30, 10); // Central South Trench
         for (const [sx, sy] of [[21, 4], [34, 4], [22, 24], [33, 24], [22, 30], [33, 30]]) grid[sy][sx] = 8;
 
-        // Scenic pines along outer open lawns
+        // Scenic pines & rugged granite mountain crags (wall 13, 2.35x tall!) in open margins
         for (const [tx, ty] of [[2, 30], [2, 35], [53, 30], [53, 36], [53, 53], [2, 53], [24, 14], [32, 14]]) grid[ty][tx] = 3;
+        // Solid mountain rock outcrops inside Camp 14's perimeter ridges (avoiding all roads, buildings & patrols!)
+        const rockCrags = [
+          [2, 2], [3, 2], [4, 2], [2, 3], [3, 3],                 // NW Perimeter Mountain Base
+          [51, 2], [52, 2], [53, 2], [52, 3], [53, 3],            // NE Perimeter Mountain Base
+          [12, 22], [13, 22], [12, 23],                           // Central-West Crag between Torture & Farm
+          [53, 12], [53, 13], [53, 22], [53, 23],                 // East School Ridge Crags
+          [2, 41], [2, 42], [2, 49], [2, 50],                     // West Farm Mountain Base
+          [53, 44], [53, 45], [53, 50], [53, 51],                 // East Village Foothill Crags
+        ];
+        for (const [rx, ry] of rockCrags) grid[ry][rx] = 13;
+
+        // Walkable Rolling Pine Hills painted onto terrain (floorGrid = 15 rocky alpine meadow!)
+        paintRect(floorGrid, 14, 21, 19, 24, 15);  // West Overlook Hill (overlooks Torture & Farm!)
+        paintRect(floorGrid, 44, 21, 51, 24, 15);  // East Pine Hill (overlooks School & Houses!)
+        paintRect(floorGrid, 15, 52, 21, 54, 15);  // South-West Entrance Hill
+        paintRect(floorGrid, 33, 52, 41, 54, 15);  // South-East Entrance Hill
+        paintRect(floorGrid, 5, 1, 13, 3, 15);     // North-West Valley Ridge Hill
+        paintRect(floorGrid, 42, 1, 50, 3, 15);    // North-East Valley Ridge Hill
+        paintRect(floorGrid, 21, 16, 24, 18, 15);  // Mid-North Overlook Hill
 
         return {
           grid, W, H,
@@ -1583,14 +1662,49 @@
             name: 'Kaechon Camp 14',
             date: 'Jan 2, 2005',
             desc: selectedRiver === 'story'
-              ? 'CHAPTER 1: Huge 56×56 Camp 14! Explore the separated School, Labor Farm, Torture Room, and Detainee Houses — gather supplies, survive night curfew, and break out north!'
-              : 'JAN 2, 2005 • Massive 56×56 Camp 14 Compound — Explore the School, Prison Labor Farm, Interrogation & Torture Room, and 5 Separated Detainee Houses!',
+              ? 'CHAPTER 1: Huge 56×56 Camp 14 in the Kaechon Mountains! Climb pine hills for high ground, explore the separated School, Farm, Torture Room & Houses, and break out north!'
+              : 'JAN 2, 2005 • Massive 56×56 Mountain Valley Compound — Climbable Hills, Towering Kaechon Mountains, School, Labor Farm, Torture Room & 5 Separated Detainee Houses!',
           },
+          // Walkable 3D terrain hills (smoothly raise your camera elevation as you climb up them!)
+          hills: [
+            { x: 16.5, y: 22.5, rx: 4.5, ry: 2.8, height: 0.78 }, // West Overlook Hill
+            { x: 47.5, y: 22.5, rx: 5.0, ry: 2.8, height: 0.82 }, // East Pine Hill
+            { x: 18.0, y: 53.0, rx: 4.5, ry: 2.4, height: 0.68 }, // South-West Entrance Ridge
+            { x: 37.0, y: 53.0, rx: 5.2, ry: 2.4, height: 0.72 }, // South-East Entrance Ridge
+            { x: 9.0,  y: 2.5,  rx: 5.5, ry: 2.5, height: 0.76 }, // North-West Valley Ridge
+            { x: 46.0, y: 2.5,  rx: 5.5, ry: 2.5, height: 0.76 }, // North-East Valley Ridge
+            { x: 22.5, y: 17.0, rx: 2.8, ry: 2.2, height: 0.56 }, // Mid-North Overlook Hill
+          ],
+          // Towering 3D Multi-Faceted Mountains & Rocky Hills (both INSIDE Camp 14 and ringing the Kaechon Valley!)
+          mountains: [
+            // Inside-Camp 14 3D Mountains & Rocky Hills
+            { x: 3.0,  y: 2.6,  radius: 2.9, height: 6.2, snowCap: true,  seed: 1.1 },
+            { x: 52.5, y: 2.6,  radius: 3.1, height: 6.6, snowCap: true,  seed: 2.4 },
+            { x: 12.8, y: 22.6, radius: 2.2, height: 3.8, isHill: true,   seed: 3.7 },
+            { x: 53.2, y: 12.5, radius: 2.4, height: 5.0, snowCap: true,  seed: 4.2 },
+            { x: 53.2, y: 22.5, radius: 2.2, height: 3.6, isHill: true,   seed: 5.1 },
+            { x: 2.4,  y: 41.5, radius: 2.4, height: 4.8, snowCap: true,  seed: 6.3 },
+            { x: 2.4,  y: 49.5, radius: 2.2, height: 3.9, isHill: true,   seed: 7.2 },
+            { x: 53.4, y: 44.5, radius: 2.3, height: 4.4, snowCap: false, seed: 8.5 },
+            { x: 53.4, y: 50.8, radius: 2.2, height: 3.5, isHill: true,   seed: 9.1 },
+            // Towering Kaechon Valley 3D Alpine Peaks ringing Camp 14 right beyond the electric fences!
+            { x: 10.0, y: -6.5, radius: 9.5, height: 14.5, snowCap: true, backdrop: true, seed: 1.5 },
+            { x: 28.0, y: -9.0, radius: 11.5, height: 17.5, snowCap: true, backdrop: true, seed: 2.9 },
+            { x: 46.0, y: -6.5, radius: 9.8, height: 15.0, snowCap: true, backdrop: true, seed: 4.4 },
+            { x: -6.5, y: 14.0, radius: 8.5, height: 13.0, snowCap: true, backdrop: true, seed: 5.8 },
+            { x: -6.5, y: 38.0, radius: 9.0, height: 13.8, snowCap: true, backdrop: true, seed: 7.1 },
+            { x: 62.5, y: 15.0, radius: 8.8, height: 13.5, snowCap: true, backdrop: true, seed: 8.3 },
+            { x: 62.5, y: 40.0, radius: 9.2, height: 14.0, snowCap: true, backdrop: true, seed: 9.7 },
+            { x: 14.0, y: 63.0, radius: 9.0, height: 12.8, snowCap: true, backdrop: true, seed: 10.4 },
+            { x: 42.0, y: 63.0, radius: 9.2, height: 13.2, snowCap: true, backdrop: true, seed: 11.6 },
+          ],
           mapLabels: [
             { x: 11, y: 14, text: 'TORTURE', color: '#ff6b78' },
             { x: 44, y: 14, text: 'SCHOOL', color: '#ffd166' },
             { x: 11, y: 44, text: 'FARM', color: '#5ef2a5' },
             { x: 44, y: 44, text: 'HOUSES', color: '#9ee8ff' },
+            { x: 17, y: 23, text: '⛰️ HILL', color: '#b8e89e' },
+            { x: 48, y: 23, text: '⛰️ HILL', color: '#b8e89e' },
           ],
           signs: [
             { x: 11.5, y: 19.5, label: '⛓️ TORTURE ROOM & CELLBLOCK', color: '#ff5a69' },
@@ -2742,6 +2856,7 @@
     state.player.y = state.zone.spawn.y;
     state.player.angle = state.zone.spawn.angle;
     state.player.pitch = 0;
+    state.player.elev = 0;
     state.smokes = [];
     state.bullets = [];
     state.allyBullets = [];
@@ -2830,6 +2945,20 @@
   // =========================================================================
   // COLLISION, LINE OF SIGHT, GATES & ALLIES
   // =========================================================================
+  function getTerrainHeight(wx, wy) {
+    if (!state || !state.zone || !state.zone.hills) return 0;
+    let h = 0;
+    for (const hl of state.zone.hills) {
+      const dx = (wx - hl.x) / hl.rx;
+      const dy = (wy - hl.y) / hl.ry;
+      const d = Math.hypot(dx, dy);
+      if (d < 1.0) {
+        h += hl.height * 0.5 * (1 + Math.cos(Math.PI * d));
+      }
+    }
+    return clamp(h, 0, 1.15);
+  }
+
   function cellAt(x, y) {
     const z = state.zone;
     const gx = Math.floor(x), gy = Math.floor(y);
@@ -4278,6 +4407,8 @@
     p.angle = normAngle(p.angle);
 
     p.inWater = (z.isRiverStage && floorCell === 6);
+    const targetElev = p.inIndoors ? 0 : getTerrainHeight(p.x, p.y);
+    p.elev = (p.elev || 0) + (targetElev - (p.elev || 0)) * Math.min(1, dt * 8.5);
     state.waterSink += ((p.inWater ? 1 : 0) - state.waterSink) * Math.min(1, dt * 6);
     ui.waterOverlay.style.opacity = (state.waterSink * 0.95).toFixed(2);
 
@@ -5271,7 +5402,7 @@
     const rayDirX1 = dirX + planeX, rayDirY1 = dirY + planeY;
 
     const horizonLow = Math.floor((horizon / H) * FLOOR_H);
-    const posZ = (0.5 - state.waterSink * 0.24) * FLOOR_H;
+    const posZ = (0.5 + (p.elev || 0) - state.waterSink * 0.24) * FLOOR_H;
     const currentSpd = z.isRiverStage ? z.riverInfo.currentSpeed * 3.8 : 1.0;
 
     floorData.fill(0);
@@ -5376,6 +5507,19 @@
           r = lerp(36, 78, dayF) + seam + (stain ? 38 : 0);
           g = lerp(36, 76, dayF) + seam - (stain ? 22 : 0);
           b = lerp(40, 82, dayF) + seam - (stain ? 24 : 0);
+        } else if (cell === 15) {
+          // CAMP 14 ROCKY PINE HILLSIDE: ALPINE MEADOW GRASS, GRANITE BOULDERS & SLOPE CONTOURS!
+          const ridge = Math.sin(fx * 2.2 + fy * 1.9) * 14;
+          const rock = ((Math.floor(fx * 4.5) ^ Math.floor(fy * 4.5)) & 3) === 0;
+          if (rock) {
+            r = lerp(52, 126, dayF) + ridge * 0.6;
+            g = lerp(58, 130, dayF) + ridge * 0.6;
+            b = lerp(62, 134, dayF) + ridge * 0.6;
+          } else {
+            r = lerp(32, 92, dayF) + ridge;
+            g = lerp(54, 138, dayF) + ridge;
+            b = lerp(30, 74, dayF) + ridge * 0.6;
+          }
         } else if (cell === 1) {
           const grain = ((Math.floor(fx * 5) ^ Math.floor(fy * 5)) & 1) * 12;
           r = lerp(34, 138, dayF) + grain; g = lerp(40, 126, dayF) + grain; b = lerp(48, 108, dayF) + grain;
@@ -5555,11 +5699,19 @@
     // 2. PERSPECTIVE FLOOR, WOOD PLANKS & ANIMATED RIVER
     renderFloorAndRiver(W, H, horizon, dayF);
 
+    // 2B. SURROUNDING 3D VALLEY BACKDROP MOUNTAINS (Tower majestically behind the compound perimeter!)
+    const projPlaneDist = (W * 0.5) / Math.tan(activeFov * 0.5);
+    if (z.mountains && z.mountains.length > 0 && state.indoorBlend < 0.88) {
+      const bMounts = z.mountains.filter(m => m.backdrop).map(m => ({ m, d: dist(p.x, p.y, m.x, m.y) })).sort((a, b) => b.d - a.d);
+      for (const bm of bMounts) {
+        render3DMountain(bm.m, bm.d, W, H, horizon, projPlaneDist, null, 2, 0, dayF);
+      }
+    }
+
     // 3. RAYCASTED TEXTURED WALLS
     const stripW = 2;
     const numRays = Math.ceil(W / stripW);
     const zBuffer = new Float32Array(numRays);
-    const projPlaneDist = (W * 0.5) / Math.tan(activeFov * 0.5);
 
     for (let col = 0; col < numRays; col++) {
       const screenX = (col + 0.5) * stripW;
@@ -5591,10 +5743,10 @@
       const perpDist = rawDist * Math.cos(rayAngle - p.angle);
       zBuffer[col] = perpDist;
 
-      const wallScale = (hit === 8) ? 0.68 : (z.isRiverStage && hit === 3) ? 0.72 : 1.05;
-      const eyeOffset = state.waterSink * 0.22 * (projPlaneDist / perpDist);
+      const wallScale = (hit === 13) ? 2.35 : (hit === 8) ? 0.68 : (z.isRiverStage && hit === 3) ? 0.72 : 1.05;
+      const eyeOffset = (state.waterSink * 0.22 - (p.elev || 0)) * (projPlaneDist / perpDist);
       const lineH = (projPlaneDist / perpDist) * wallScale;
-      const drawTop = horizon - lineH * 0.52 + (1.05 - wallScale) * (projPlaneDist / perpDist) * 0.45 - eyeOffset;
+      const drawTop = horizon + (projPlaneDist / perpDist) * (0.504 - wallScale) - eyeOffset;
 
       let wallX = side === 0 ? (p.y + rawDist * rayDirY) : (p.x + rawDist * rayDirX);
       wallX -= Math.floor(wallX);
@@ -5670,6 +5822,12 @@
         label: tg.down ? '🎯 +$10!' : '🎯 SHOOT',
         labelColor: tg.down ? '#5ef2a5' : '#ff6b78',
       });
+    }
+    // Realistic Towering 3D Mountains & Rocky Hills inside Camp 14!
+    for (const mt of (z.mountains || [])) {
+      if (!mt.backdrop) {
+        spriteList.push({ x: mt.x, y: mt.y, mountain3d: mt, label: mt.label || null, labelColor: '#d9ecff' });
+      }
     }
     // Realistic Towering 3D Guard Watchtowers with Sweeping Searchlights!
     for (const wt of (z.watchtowers || [])) {
@@ -5875,13 +6033,18 @@
     spriteList.sort((a, b) => b.dist - a.dist);
 
     for (const sp of spriteList) {
-      const maxDrawDist = sp.watchtower3d ? 28 : 19.5;
+      const maxDrawDist = sp.mountain3d ? 58 : sp.watchtower3d ? 34 : 21.5;
       if (sp.dist < 0.22 || sp.dist > maxDrawDist) continue;
       const dx = sp.x - p.x, dy = sp.y - p.y;
       const spriteAng = normAngle(Math.atan2(dy, dx) - p.angle);
-      if (Math.abs(spriteAng) > activeFov * 0.78) continue;
+      if (Math.abs(spriteAng) > activeFov * (sp.mountain3d ? 1.05 : 0.78)) continue;
       const perpDist = sp.dist * Math.cos(spriteAng);
       if (perpDist < 0.2) continue;
+
+      if (sp.mountain3d) {
+        render3DMountain(sp.mountain3d, perpDist, W, H, horizon, projPlaneDist, zBuffer, stripW, numRays, dayF);
+        continue;
+      }
 
       if (sp.watchtower3d) {
         const res = render3DWatchtower(sp, perpDist, W, H, horizon, projPlaneDist, zBuffer, stripW, numRays, dayF);
@@ -5916,7 +6079,7 @@
       const screenX = W * 0.5 + Math.tan(spriteAng) * projPlaneDist;
       const spriteH = (projPlaneDist / perpDist) * sp.scale;
       const spriteW = spriteH;
-      const eyeOffset = state.waterSink * 0.22 * (projPlaneDist / perpDist);
+      const eyeOffset = (state.waterSink * 0.22 - (p.elev || 0)) * (projPlaneDist / perpDist);
       const topY = horizon - spriteH * 0.5 + (projPlaneDist / perpDist) * sp.yOff - eyeOffset;
       const leftX = screenX - spriteW * 0.5;
 
@@ -5954,7 +6117,7 @@
     // 5. GTA 6 3D GROUND BLOOD POOLS, BULLET TRACERS & IMPACT PARTICLES
     {
       const cosP = Math.cos(p.angle), sinP = Math.sin(p.angle);
-      const eyeH = 0.504 - state.waterSink * 0.22;
+      const eyeH = 0.504 + (p.elev || 0) - state.waterSink * 0.22;
       const proj3d = (wx, wy, wz) => {
         const dx = wx - p.x, dy = wy - p.y;
         const cz = dx * cosP + dy * sinP;
@@ -6153,6 +6316,135 @@
   }
 
   // =========================================================================
+  // REALISTIC 3D FACETED MOUNTAIN PEAK & ROCKY HILL RENDERER
+  // Renders multi-tier 3D pine foothills, granite cliff ridges & snow-capped peaks!
+  // =========================================================================
+  function render3DMountain(mt, perpDist, W, H, horizon, projPlaneDist, zBuffer, stripW, numRays, dayF) {
+    const p = state.player;
+    const cosP = Math.cos(p.angle), sinP = Math.sin(p.angle);
+    const eyeH = 0.504 + (p.elev || 0) - state.waterSink * 0.22;
+
+    function worldToScreen(wx, wy, wz) {
+      const dx = wx - p.x, dy = wy - p.y;
+      const cz = dx * cosP + dy * sinP;
+      if (cz <= 0.25) return null;
+      const cx = -dx * sinP + dy * cosP;
+      return { x: W * 0.5 + (cx / cz) * projPlaneDist, y: horizon - ((wz - eyeH) / cz) * projPlaneDist, z: cz };
+    }
+
+    const R = mt.radius || 3.4;
+    const MH = mt.height || 5.2;
+    const sides = 8;
+    const seed = mt.seed || 1.3;
+    const isHill = !!mt.isHill;
+    const snowCap = mt.snowCap !== false && !isHill;
+
+    const ring0 = []; // Ground foothill skirt (z = 0)
+    const ring1 = []; // Mid granite shoulder (z = MH * 0.42)
+    const ring2 = []; // Upper ridge below summit (z = MH * 0.74)
+    for (let i = 0; i < sides; i++) {
+      const a = (i / sides) * Math.PI * 2 + seed * 0.37;
+      const jag0 = 0.84 + 0.30 * Math.abs(Math.sin(i * 2.3 + seed * 3.1));
+      const jag1 = 0.80 + 0.28 * Math.abs(Math.cos(i * 1.9 + seed * 2.4));
+      ring0.push({ x: mt.x + Math.cos(a) * R * jag0, y: mt.y + Math.sin(a) * R * jag0, z: 0 });
+      ring1.push({ x: mt.x + Math.cos(a + 0.14) * R * 0.56 * jag1, y: mt.y + Math.sin(a + 0.14) * R * 0.56 * jag1, z: MH * (0.38 + 0.08 * Math.sin(i * 2 + seed)) });
+      ring2.push({ x: mt.x + Math.cos(a - 0.08) * R * 0.24 * jag1, y: mt.y + Math.sin(a - 0.08) * R * 0.24 * jag1, z: MH * (0.72 + 0.06 * Math.cos(i * 3 + seed)) });
+    }
+    const peak = { x: mt.x + Math.cos(seed) * R * 0.08, y: mt.y + Math.sin(seed) * R * 0.08, z: MH };
+
+    const fogDist = mt.backdrop ? 85 : 52;
+    const fogAmt = clamp(perpDist / fogDist, 0, mt.backdrop ? 0.52 : 0.65);
+    const fogR = lerp(14, 152, dayF), fogG = lerp(22, 178, dayF), fogB = lerp(36, 206, dayF);
+
+    const polys = [];
+    let minSX = W + 999, maxSX = -999;
+
+    function pushPoly(worldPts, baseRGB, faceAngle) {
+      const sPts = [];
+      let avgZ = 0;
+      for (const wp of worldPts) {
+        const sp = worldToScreen(wp.x, wp.y, wp.z);
+        if (!sp) return;
+        sPts.push(sp);
+        avgZ += sp.z;
+        if (sp.x < minSX) minSX = sp.x;
+        if (sp.x > maxSX) maxSX = sp.x;
+      }
+      // Backface cull in screen space (ring0[i]->ring0[ni] goes left on front side, ring1 goes up => cross > 0)
+      const p0 = sPts[0], p1 = sPts[1], p2 = sPts[2];
+      const cross = (p1.x - p0.x) * (p2.y - p0.y) - (p1.y - p0.y) * (p2.x - p0.x);
+      if (cross <= 0) return;
+
+      // Directional sunlight shading (NW sun) + day/night lighting + atmospheric perspective haze!
+      const sunDot = Math.cos(faceAngle + 1.05);
+      const shade = lerp(0.54, 1.18, clamp(sunDot * 0.5 + 0.5, 0, 1)) * lerp(0.46, 1.08, dayF);
+      const r = clamp(Math.round(lerp(baseRGB[0] * shade, fogR, fogAmt)), 0, 255);
+      const g = clamp(Math.round(lerp(baseRGB[1] * shade, fogG, fogAmt)), 0, 255);
+      const b = clamp(Math.round(lerp(baseRGB[2] * shade, fogB, fogAmt)), 0, 255);
+      polys.push({ pts: sPts, z: avgZ / sPts.length, fill: `rgb(${r},${g},${b})` });
+    }
+
+    const grassCol = isHill ? [74, 118, 64] : [58, 86, 56];
+    const rockCol = isHill ? [96, 114, 82] : [94, 102, 114];
+    const snowCol = snowCap ? [228, 238, 248] : (isHill ? [84, 128, 70] : [118, 126, 138]);
+
+    for (let i = 0; i < sides; i++) {
+      const ni = (i + 1) % sides;
+      const fa = ((i + 0.5) / sides) * Math.PI * 2 + seed * 0.37;
+      // Lower alpine foothill slope
+      pushPoly([ring0[i], ring0[ni], ring1[ni], ring1[i]], grassCol, fa);
+      // Mid rugged granite cliff face
+      pushPoly([ring1[i], ring1[ni], ring2[ni], ring2[i]], rockCol, fa);
+      // Upper summit ridge / snow peak
+      pushPoly([ring2[i], ring2[ni], peak], snowCol, fa);
+    }
+
+    if (polys.length === 0 || maxSX < 0 || minSX > W) return;
+
+    ctx.save();
+    if (zBuffer && numRays > 0) {
+      const startCol = Math.max(0, Math.floor((minSX - 2) / stripW));
+      const endCol = Math.min(numRays - 1, Math.ceil((maxSX + 2) / stripW));
+      const totalCols = Math.max(1, endCol - startCol + 1);
+      const visSpans = [];
+      let visibleCols = 0, spanStart = -1;
+      const occDist = Math.max(0.2, perpDist - R * 0.55);
+      for (let col = startCol; col <= endCol; col++) {
+        if (occDist < zBuffer[col]) {
+          visibleCols++;
+          if (spanStart === -1) spanStart = col;
+        } else if (spanStart !== -1) {
+          visSpans.push([spanStart, col - spanStart]);
+          spanStart = -1;
+        }
+      }
+      if (spanStart !== -1) visSpans.push([spanStart, endCol - spanStart + 1]);
+      if (visibleCols === 0) { ctx.restore(); return; }
+      if (visibleCols < totalCols) {
+        ctx.beginPath();
+        for (const [sc, len] of visSpans) ctx.rect(sc * stripW, 0, len * stripW, H);
+        ctx.clip();
+      }
+    }
+
+    polys.sort((a, b) => b.z - a.z);
+    for (const pl of polys) {
+      ctx.fillStyle = pl.fill;
+      ctx.beginPath();
+      ctx.moveTo(pl.pts[0].x, pl.pts[0].y);
+      for (let k = 1; k < pl.pts.length; k++) ctx.lineTo(pl.pts[k].x, pl.pts[k].y);
+      ctx.closePath();
+      ctx.fill();
+      if (!mt.backdrop && perpDist < 26) {
+        ctx.strokeStyle = 'rgba(18, 24, 32, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  }
+
+  // =========================================================================
   // REALISTIC 3D GUARD WATCHTOWER RENDERER (STILTS, CABIN, ROOF, SNIPER & SPOTLIGHT!)
   // =========================================================================
   function render3DWatchtower(sp, perpDist, W, H, horizon, projPlaneDist, zBuffer, stripW, numRays, dayF) {
@@ -6161,7 +6453,7 @@
     const cosP = Math.cos(p.angle), sinP = Math.sin(p.angle);
     const yaw = wt.spotAngle !== undefined ? wt.spotAngle : (wt.baseAngle || Math.PI / 2);
     const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-    const eyeH = 0.504 - state.waterSink * 0.22;
+    const eyeH = 0.504 + (p.elev || 0) - state.waterSink * 0.22;
 
     const distDim = clamp(1 - perpDist / lerp(22.0, 40.0, dayF), 0.24, 1.0);
     const litMult = clamp(lerp(0.60, 1.12, dayF) * distDim, 0.22, 1.32);
@@ -6373,7 +6665,7 @@
     const cosP = Math.cos(p.angle), sinP = Math.sin(p.angle);
     const yaw = c.yaw || 0;
     const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
-    const eyeH = 0.504 - state.waterSink * 0.22;
+    const eyeH = 0.504 + (p.elev || 0) - state.waterSink * 0.22;
 
     // World-space lighting (day/night + flashlight beam + muzzle glow + hit flash)
     const dxC = sp.x - p.x, dyC = sp.y - p.y;
@@ -7756,6 +8048,7 @@
         else if (f === 12) { miniCtx.fillStyle = '#6e4a2d'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
         else if (f === 13) { miniCtx.fillStyle = '#2d4f22'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
         else if (f === 14) { miniCtx.fillStyle = '#4a1f28'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
+        else if (f === 15) { miniCtx.fillStyle = '#4c6e3d'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
         else if (f === 1) { miniCtx.fillStyle = '#26303d'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
 
         const c = z.grid[y][x];
@@ -7766,6 +8059,7 @@
         else if (c === 10) miniCtx.fillStyle = '#d4b87e';
         else if (c === 11) miniCtx.fillStyle = '#99333e';
         else if (c === 12) miniCtx.fillStyle = '#96563b';
+        else if (c === 13) miniCtx.fillStyle = '#cbd5e1';
         else miniCtx.fillStyle = '#5b6c82';
         miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
       }
