@@ -669,7 +669,7 @@ html, body {
   pointer-events: auto;
 }
 
-.weapon-slot {
+.weapon-slot, .fists-slot {
   position: relative;
   width: 50px;
   padding: 5px 2px 4px;
@@ -682,6 +682,16 @@ html, body {
   gap: 1px;
   cursor: pointer;
   transition: all 0.12s ease;
+}
+
+.fists-slot:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.fists-slot.active {
+  background: rgba(61, 220, 132, 0.18);
+  border-color: #3ddc84;
+  box-shadow: 0 0 12px rgba(61, 220, 132, 0.28);
 }
 
 .slot-icon {

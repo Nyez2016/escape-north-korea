@@ -84,6 +84,7 @@
     allyList: document.getElementById('ally-list'),
     interactPrompt: document.getElementById('interact-prompt'),
     interactLabel: document.getElementById('interact-label'),
+    slotFists: document.getElementById('slot-fists'),
     weaponSlots: Array.from(document.querySelectorAll('.weapon-slot')),
     ammoEls: [
       null,
@@ -182,6 +183,7 @@
     mine() { this.noise(0.45, 0.3, 280); this.tone(110, 'sawtooth', 0.4, 0.2, 30); },
     whiz() { this.tone(1200, 'sine', 0.14, 0.06, 360); },
     knife() { this.noise(0.09, 0.14, 2400); this.tone(540, 'triangle', 0.08, 0.09, 170); },
+    punch() { this.noise(0.07, 0.16, 480); this.tone(170, 'triangle', 0.08, 0.14, 62); },
     makarov() { this.noise(0.08, 0.17, 1300); this.tone(280, 'sawtooth', 0.07, 0.12, 85); },
     silenced() { this.noise(0.05, 0.10, 2100); this.tone(440, 'sine', 0.06, 0.08, 120); },
     deagle() { this.noise(0.16, 0.28, 720); this.tone(150, 'sawtooth', 0.15, 0.2, 42); },
@@ -2229,6 +2231,8 @@
       swayX: 0,
       swayY: 0,
       slashAnim: 0,
+      punchAnim: 0,
+      punchHand: 0, // 0 = left jab, 1 = right cross!
       shells: [],
       gunSmokes: [],
       bobPhase: 0,
@@ -2489,7 +2493,7 @@
     state.reload = null;
     state.equipAnim = 0.85;
     SFX.click();
-    pushFeed(p.holstered ? 'Hands empty — weapon holstered [Q]' : `Drew ${WEAPONS[p.weaponIdx].name} ([Q] to holster)`, '#7ee8ff');
+    pushFeed(p.holstered ? '✊ Fists equipped — unarmed (guards will not tackle you!)' : `Drew ${WEAPONS[p.weaponIdx].name} ([Q] for Fists)`, '#5ef2a5');
     updateWeaponBar();
   }
 
@@ -2719,10 +2723,21 @@
   function performAttack() {
     const p = state.player;
     if (p.attackCd > 0) return;
+
+    // FISTS ATTACK: Alternating Left Jab / Right Cross while unarmed (guards don't flag Fists as a weapon!)
     if (p.holstered) {
-      p.holstered = false;
-      state.equipAnim = 0.55;
+      p.attackCd = 0.28;
+      state.punchAnim = 1.0;
+      state.punchHand = 1 - (state.punchHand || 0);
+      SFX.punch();
+      const hit = findHitPersonOrCorpse(p.angle, 1.85, true);
+      if (hit) {
+        const stealth = hit.cat === 'enemy' && hit.obj.state !== 'alert';
+        damageAnyTarget(hit, stealth ? 55 : 28, 0, stealth ? 'KNOCKOUT PUNCH!' : null);
+      }
+      return;
     }
+
     const w = WEAPONS[p.weaponIdx];
 
     if (w.type === 'melee') {
@@ -3488,6 +3503,7 @@
     if (state.equipAnim > 0) state.equipAnim = Math.max(0, state.equipAnim - dt * 4.8);
     if (state.inspectAnim > 0) state.inspectAnim = Math.max(0, state.inspectAnim - dt * 1.15);
     if (state.slashAnim > 0) state.slashAnim = Math.max(0, state.slashAnim - dt * 4.5);
+    if (state.punchAnim > 0) state.punchAnim = Math.max(0, state.punchAnim - dt * 5.2);
     if (state.tackleStun > 0) state.tackleStun = Math.max(0, state.tackleStun - dt);
     if (state.speech) {
       state.speech.timer -= dt;
@@ -4220,7 +4236,8 @@
 
   function damagePlayer(dmg) {
     const p = state.player;
-    p.hp = Math.max(0, p.hp - dmg);
+    const effDmg = (p.holstered && rightMouseDown) ? Math.max(2, Math.round(dmg * 0.6)) : dmg;
+    p.hp = Math.max(0, p.hp - effDmg);
     state.damageFlashVal = 0.85; ui.damageFlash.style.opacity = '0.85';
     SFX.hurt();
     if (p.hp <= 0) endGame(false);
@@ -4383,8 +4400,9 @@
         ui.ammoEls[i].textContent = w.magSize ? `${p.mag[i]}/${p.ammo[i]}` : p.ammo[i];
       }
     }
+    if (ui.slotFists) ui.slotFists.classList.toggle('active', !!p.holstered);
     ui.weaponSlots.forEach((el, idx) => {
-      el.classList.toggle('active', p.weaponIdx === idx);
+      el.classList.toggle('active', !p.holstered && p.weaponIdx === idx);
       el.classList.toggle('locked', !p.unlocked[idx]);
     });
     renderActiveWeaponCard();
@@ -5740,14 +5758,8 @@
       }
     }
 
-    if (p.holstered) {
-      renderShellsAndSmoke();
-      drawWeaponOverlays();
-      return;
-    }
-
     // Full 4x PSO-1 Sniper Scope when aiming SVD Sniper (slot 9)
-    if (wi === 9 && ads > 0.78) {
+    if (!p.holstered && wi === 9 && ads > 0.78) {
       renderPSO1Scope(W, H, ads);
       renderShellsAndSmoke();
       drawWeaponOverlays();
@@ -5853,18 +5865,19 @@
     const isCompact = isPistol || wi === 5;
 
     const adsOy = adsHeights[wi] || -0.102;
-    const baseOx = isKnife ? 0.32 : isSmoke ? 0.22 : lerp(isCompact ? 0.24 : 0.27, 0.0, ads);
-    const baseOy = isKnife ? -0.25 : isSmoke ? -0.23 : lerp(isCompact ? -0.20 : -0.22, adsOy, ads);
-    const baseOz = lerp(0.0, wi === 9 ? -0.09 : -0.055, ads) - kick * (wi === 3 ? 0.09 : 0.065) - eq * 0.14;
+    const isFists = !!p.holstered;
+    const baseOx = isFists ? 0.0 : isKnife ? 0.32 : isSmoke ? 0.22 : lerp(isCompact ? 0.24 : 0.27, 0.0, ads);
+    const baseOy = isFists ? -0.22 : isKnife ? -0.25 : isSmoke ? -0.23 : lerp(isCompact ? -0.20 : -0.22, adsOy, ads);
+    const baseOz = isFists ? -eq * 0.14 : lerp(0.0, wi === 9 ? -0.09 : -0.055, ads) - kick * (wi === 3 ? 0.09 : 0.065) - eq * 0.14;
 
-    const ox = baseOx + bobX - spr * 0.09 - insp * 0.12 + relOx;
-    const oy = baseOy - bobY - spr * 0.11 - eq * 0.30 - state.waterSink * 0.05 + insp * 0.04 + relOy;
+    const ox = baseOx + bobX - spr * (isFists ? 0.0 : 0.09) - insp * 0.12 + relOx;
+    const oy = baseOy - bobY - spr * 0.08 - eq * 0.28 - state.waterSink * 0.05 + insp * 0.04 + relOy;
     const oz = baseOz + relOz;
 
     // RIVALS 3D perspective framing: bottom-right -> center crosshair!
-    const yaw = lerp(isKnife ? -0.32 : isCompact ? -0.16 : -0.22, 0.0, ads) + spr * 0.42 + insp * 0.68 + relYaw;
-    const pitch = lerp(isKnife ? 0.06 : isCompact ? 0.10 : 0.14, 0.0, ads) + kick * (wi === 3 ? 0.22 : 0.13) - spr * 0.26 - eq * 0.45 + insp * 0.12 + relPitch;
-    const roll = lerp(isKnife ? -0.22 : -0.05, 0.0, ads) + spr * 0.24 - insp * 0.44 + relRoll;
+    const yaw = isFists ? 0.0 : lerp(isKnife ? -0.32 : isCompact ? -0.16 : -0.22, 0.0, ads) + spr * 0.42 + insp * 0.68 + relYaw;
+    const pitch = isFists ? 0.04 : lerp(isKnife ? 0.06 : isCompact ? 0.10 : 0.14, 0.0, ads) + kick * (wi === 3 ? 0.22 : 0.13) - spr * 0.26 - eq * 0.45 + insp * 0.12 + relPitch;
+    const roll = isFists ? 0.0 : lerp(isKnife ? -0.22 : -0.05, 0.0, ads) + spr * 0.24 - insp * 0.44 + relRoll;
 
     const cyaw = Math.cos(yaw), syaw = Math.sin(yaw);
     const cpitch = Math.cos(pitch), spitch = Math.sin(pitch);
@@ -6051,7 +6064,44 @@
     const pumpBack = wi === 7 ? Math.sin(state.pumpAnim * Math.PI) * 0.20 : 0;
     const slideBack = kick * 0.09 + rackBack * 0.13;
 
-    if (wi === 0) {
+    if (isFists) {
+      // ---------------------------------------------------------------------
+      // FISTS [Q] — BLOCKY 3D LEFT & RIGHT FISTS (UNARMED — GUARDS WON'T TACKLE!)
+      // Alternating Left Jab / Right Cross on Left-Click + Block Guard on Right-Click!
+      // ---------------------------------------------------------------------
+      const pCurve = Math.sin(state.punchAnim * Math.PI);
+      const blk = rightMouseDown ? 1.0 : 0.0;
+      const lPunch = state.punchHand === 0 ? pCurve : 0;
+      const rPunch = state.punchHand === 1 ? pCurve : 0;
+      const idleL = Math.sin(state.time * 2.8) * 0.014;
+      const idleR = Math.cos(state.time * 2.8) * 0.014;
+
+      // Left 3D Forearm & Fist (punches forward-right on Left Jab!)
+      const lx = -0.30 + lPunch * 0.24 + blk * 0.12;
+      const ly = -0.02 + idleL + lPunch * 0.08 + blk * 0.11;
+      const lz = 0.72 + lPunch * 0.36 - rPunch * 0.08 + blk * 0.06;
+      const lYaw = 0.28 + lPunch * 0.22;
+      const lPitch = 0.22 - lPunch * 0.18 + blk * 0.18;
+      addBox(lx - 0.10, ly - 0.14, lz - 0.30, 0.14, 0.12, 0.34, '#1b2028', { ry: lYaw, rx: lPitch, topHex: '#2f3846' });
+      addBox(lx - 0.04, ly - 0.06, lz - 0.12, 0.13, 0.11, 0.10, '#e8be9c', { ry: lYaw, rx: lPitch, topHex: '#fad6b9' });
+      addBox(lx, ly, lz, 0.135, 0.125, 0.135, '#252c38', { ry: lYaw, rx: lPitch, topHex: '#3c4657' });
+      addBox(lx + 0.015, ly + 0.015, lz + 0.062, 0.12, 0.068, 0.045, '#e8be9c', { ry: lYaw, rx: lPitch, topHex: '#fad6b9' }); // Knuckles
+      addBox(lx + 0.065, ly + 0.025, lz + 0.01, 0.045, 0.055, 0.065, '#e8be9c', { ry: lYaw, rx: lPitch, topHex: '#fad6b9' }); // Thumb
+
+      // Right 3D Forearm & Fist (punches forward-left on Right Cross!)
+      const rx = 0.30 - rPunch * 0.24 - blk * 0.12;
+      const ry = -0.02 + idleR + rPunch * 0.08 + blk * 0.11;
+      const rz = 0.72 + rPunch * 0.36 - lPunch * 0.08 + blk * 0.06;
+      const rYaw = -0.28 - rPunch * 0.22;
+      const rPitch = 0.22 - rPunch * 0.18 + blk * 0.18;
+      addBox(rx + 0.10, ry - 0.14, rz - 0.30, 0.14, 0.12, 0.34, '#1b2028', { ry: rYaw, rx: rPitch, topHex: '#2f3846' });
+      addBox(rx + 0.04, ry - 0.06, rz - 0.12, 0.13, 0.11, 0.10, '#e8be9c', { ry: rYaw, rx: rPitch, topHex: '#fad6b9' });
+      addBox(rx, ry, rz, 0.135, 0.125, 0.135, '#252c38', { ry: rYaw, rx: rPitch, topHex: '#3c4657' });
+      addBox(rx - 0.015, ry + 0.015, rz + 0.062, 0.12, 0.068, 0.045, '#e8be9c', { ry: rYaw, rx: rPitch, topHex: '#fad6b9' }); // Knuckles
+      addBox(rx - 0.065, ry + 0.025, rz + 0.01, 0.045, 0.055, 0.065, '#e8be9c', { ry: rYaw, rx: rPitch, topHex: '#fad6b9' }); // Thumb
+      muzzleLocal = null;
+
+    } else if (wi === 0) {
       // ---------------------------------------------------------------------
       // 0. TACTICAL COMBAT KNIFE — Tanto Steel Blade, Serrated Spine & Guard
       // ---------------------------------------------------------------------
@@ -6460,7 +6510,7 @@
       ctx.fillStyle = '#ffd166';
       ctx.fillRect(bx, by, barW * rt, barH);
       ctx.restore();
-    } else if (wDef && wDef.magSize && p.unlocked[wi] && p.mag[wi] <= Math.max(1, Math.floor(wDef.magSize * 0.2)) && p.ammo[wi] > 0) {
+    } else if (!isFists && wDef && wDef.magSize && p.unlocked[wi] && p.mag[wi] <= Math.max(1, Math.floor(wDef.magSize * 0.2)) && p.ammo[wi] > 0) {
       const pulse = 0.6 + 0.4 * Math.sin(state.time * 7);
       ctx.save();
       ctx.globalAlpha = pulse;
@@ -7249,6 +7299,10 @@
     }
   });
 
+  if (ui.slotFists) ui.slotFists.addEventListener('click', () => {
+    if (!state || !state.running) return;
+    if (!state.player.holstered) toggleHolster();
+  });
   ui.weaponSlots.forEach((slot, idx) => slot.addEventListener('click', () => selectWeapon(idx)));
   ui.activeWeaponCardWrap.addEventListener('click', () => toggleCards());
   ui.btnCards.addEventListener('click', () => toggleCards());
