@@ -50,6 +50,7 @@
     btnSkipCs: document.getElementById('btn-skip-cs'),
     btnNextCs: document.getElementById('btn-next-cs'),
     routeStory: document.getElementById('route-story'),
+    routeBeijing: document.getElementById('route-beijing'),
     routeYalu: document.getElementById('route-yalu'),
     routeTumen: document.getElementById('route-tumen'),
     routeDmz: document.getElementById('route-dmz'),
@@ -487,6 +488,109 @@
       g.fillText('HIDE', w / 2, 28);
     });
 
+    // CHINA / BEIJING AUTHENTIC ARCHITECTURAL WALL TEXTURES!
+    // 10 (china_house): Grey Beijing Hutong Siheyuan Brick + Crimson Pillars + Red Silk Lanterns!
+    WALL_TEX['china_house'] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      // Grey hutong courtyard bricks
+      g.fillStyle = '#6e7378'; g.fillRect(0, 0, w, h);
+      for (let y = 14; y < h; y += 8) {
+        const off = ((y / 8) % 2) * 8;
+        for (let x = -8 + off; x < w; x += 16) {
+          g.fillStyle = ((x + y) % 3 === 0) ? '#61666b' : '#787e85';
+          g.fillRect(x, y, 15, 7);
+          g.strokeStyle = '#3f4347'; g.lineWidth = 0.8; g.strokeRect(x, y, 15, 7);
+        }
+      }
+      // Dark upturned slate-tile Chinese roof eaves along top
+      g.fillStyle = '#232930'; g.fillRect(0, 0, w, 12);
+      g.fillStyle = '#d4a238'; g.fillRect(0, 12, w, 2.5);
+      // Crimson lacquered pillars on left & right edges
+      g.fillStyle = '#9e1c22'; g.fillRect(0, 14, 7, h - 14); g.fillRect(w - 7, 14, 7, h - 14);
+      // Warm glowing Chinese lattice window in center
+      g.fillStyle = '#5e1418'; g.fillRect(18, 22, 28, 24);
+      g.fillStyle = '#ffe394'; g.fillRect(21, 25, 22, 18);
+      g.strokeStyle = '#6e161a'; g.lineWidth = 1.6;
+      g.strokeRect(21, 25, 22, 18);
+      g.beginPath(); g.moveTo(32, 25); g.lineTo(32, 43); g.moveTo(21, 34); g.lineTo(43, 34); g.stroke();
+      // Hanging glowing Red Silk Lantern!
+      g.fillStyle = '#e6222c'; g.beginPath(); g.ellipse(12, 23, 4.5, 6, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffd166'; g.fillRect(10, 16, 4, 2); g.fillRect(10, 29, 4, 2);
+    });
+
+    // 11 (china_wall): Imperial Crimson-Red Beijing Courtyard Wall with Golden Glazed Roof Tiles!
+    WALL_TEX['china_wall'] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      g.fillStyle = '#992026'; g.fillRect(0, 0, w, h);
+      g.fillStyle = '#b0282f'; g.fillRect(0, 14, w, h - 22);
+      // Glazed imperial gold roof coping along top
+      g.fillStyle = '#d9a432'; g.fillRect(0, 0, w, 10);
+      g.fillStyle = '#f5cb5c';
+      for (let x = 2; x < w; x += 8) g.fillRect(x, 2, 5, 6);
+      g.fillStyle = '#244a3a'; g.fillRect(0, 10, w, 4);
+      // Carved stone plinth along bottom
+      g.fillStyle = '#8b9299'; g.fillRect(0, h - 10, w, 10);
+      g.strokeStyle = '#5c6269'; g.lineWidth = 1; g.strokeRect(0, h - 10, w, 10);
+    });
+
+    // 12 (china_shop): Beijing Market Shopfront with Red/Gold Banner & Awning!
+    WALL_TEX['china_shop'] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      g.fillStyle = '#524943'; g.fillRect(0, 0, w, h);
+      // Striped red & gold market awning
+      for (let x = 0; x < w; x += 8) {
+        g.fillStyle = (x / 8) % 2 === 0 ? '#c9242d' : '#f2c14e';
+        g.fillRect(x, 0, 8, 16);
+      }
+      // Illuminated red signboard with golden border
+      g.fillStyle = '#8c141c'; g.fillRect(8, 20, w - 16, 16);
+      g.strokeStyle = '#ffd166'; g.lineWidth = 1.8; g.strokeRect(8, 20, w - 16, 16);
+      g.fillStyle = '#ffe58f'; g.font = '900 10px Segoe UI, sans-serif'; g.textAlign = 'center';
+      g.fillText('北京 MARKET', w / 2, 32);
+      // Warm shop counter window
+      g.fillStyle = '#ffd880'; g.fillRect(12, 40, w - 24, 18);
+      g.strokeStyle = '#3b2416'; g.lineWidth = 2; g.strokeRect(12, 40, w - 24, 18);
+    });
+
+    // LAOS AUTHENTIC ARCHITECTURAL WALL TEXTURES!
+    // (laos_house): Woven Bamboo Panels + Dark Teak Stilts + Palm-Thatch Overhang!
+    WALL_TEX['laos_house'] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      // Warm woven bamboo mat wall
+      g.fillStyle = '#b08952'; g.fillRect(0, 0, w, h);
+      for (let y = 12; y < h - 12; y += 4) {
+        g.fillStyle = (y / 4) % 2 === 0 ? '#9e7743' : '#bd965e';
+        g.fillRect(0, y, w, 3);
+      }
+      for (let x = 0; x < w; x += 8) {
+        g.fillStyle = 'rgba(70, 46, 20, 0.22)'; g.fillRect(x, 12, 2, h - 24);
+      }
+      // Palm-thatch eaves along top
+      g.fillStyle = '#6e5832'; g.fillRect(0, 0, w, 13);
+      g.fillStyle = '#876d3f';
+      for (let x = 0; x < w; x += 6) g.fillRect(x, 8, 4, 6);
+      // Dark teak corner stilt beams & raised floor sill
+      g.fillStyle = '#472c18';
+      g.fillRect(0, 12, 6, h - 12); g.fillRect(w - 6, 12, 6, h - 12);
+      g.fillRect(0, h - 14, w, 5);
+      g.fillStyle = '#291a0e'; g.fillRect(0, h - 9, w, 9); // Shadow beneath stilt floor!
+      // Wooden shuttered Lao window
+      g.fillStyle = '#5c381c'; g.fillRect(20, 20, 24, 20);
+      g.fillStyle = '#261b12'; g.fillRect(24, 23, 16, 14);
+    });
+
+    // (laos_temple): Whitewashed Lao Wat Buddhist Temple Wall with Gold-Leaf Trim & Burgundy Eaves!
+    WALL_TEX['laos_temple'] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      // Bright sun-baked white stucco
+      g.fillStyle = '#e8e2d5'; g.fillRect(0, 0, w, h);
+      // Burgundy & gold Lao multi-tier roof trim along top
+      g.fillStyle = '#7d1c24'; g.fillRect(0, 0, w, 11);
+      g.fillStyle = '#f2c14e'; g.fillRect(0, 10, w, 3.5);
+      // Ornate golden temple motif pillars & diamond medallions
+      g.fillStyle = '#d9a432';
+      g.fillRect(3, 14, 5, h - 20); g.fillRect(w - 8, 14, 5, h - 20);
+      g.beginPath(); g.moveTo(w / 2, 22); g.lineTo(w / 2 + 10, 34); g.lineTo(w / 2, 46); g.lineTo(w / 2 - 10, 34); g.closePath(); g.fill();
+      g.strokeStyle = '#8c222a'; g.lineWidth = 1.6; g.stroke();
+      // Terracotta base plinth
+      g.fillStyle = '#8c4b32'; g.fillRect(0, h - 8, w, 8);
+    });
+
     // --- BILLBOARD SPRITES ---
     function drawHumanoid(g, opts) {
       g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(32, 60, 14, 4, 0, 0, Math.PI * 2); g.fill();
@@ -723,6 +827,33 @@
       g.fillStyle = '#d92638'; g.fillRect(6, 24, 52, 4);
       g.strokeStyle = '#ffd166'; g.lineWidth = 1.8; g.strokeRect(6, 8, 52, 20);
     });
+    // Glowing Beijing Red Silk Lantern Sprite
+    SPRITES.lantern = makeCanvas(64, 64, g => {
+      const lg = g.createRadialGradient(32, 26, 4, 32, 26, 26);
+      lg.addColorStop(0, 'rgba(255, 110, 60, 0.85)');
+      lg.addColorStop(1, 'rgba(255, 60, 30, 0)');
+      g.fillStyle = lg; g.fillRect(0, 0, 64, 64);
+      g.fillStyle = '#d91e2a'; g.beginPath(); g.ellipse(32, 26, 12, 16, 0, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#ffd166'; g.lineWidth = 1.6; g.stroke();
+      g.fillStyle = '#ffd166'; g.fillRect(26, 9, 12, 4); g.fillRect(26, 40, 12, 4);
+      g.fillStyle = '#e6222c'; g.fillRect(30, 44, 4, 12);
+    });
+    // Live Aim-Practice Bullseye Shooting Range Targets (Up & Knocked Down!)
+    SPRITES.target_up = makeCanvas(64, 64, g => {
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(32, 60, 15, 4, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#5c3c22'; g.fillRect(29, 40, 6, 20); // Wooden post
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(32, 26, 17, 0, Math.PI * 2); g.fill();
+      g.strokeStyle = '#222'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = '#e6222c'; g.beginPath(); g.arc(32, 26, 13, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#ffffff'; g.beginPath(); g.arc(32, 26, 8.5, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#e6222c'; g.beginPath(); g.arc(32, 26, 4.2, 0, Math.PI * 2); g.fill();
+    });
+    SPRITES.target_down = makeCanvas(64, 64, g => {
+      g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(32, 58, 16, 4.5, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#5c3c22'; g.fillRect(24, 52, 16, 7);
+      g.fillStyle = '#3ddc84'; g.font = '900 11px Segoe UI, sans-serif'; g.textAlign = 'center';
+      g.fillText('HIT!', 32, 46);
+    });
     // Apply realistic weathered surface grain to all wall textures!
     Object.keys(WALL_TEX).forEach(k => {
       const c = WALL_TEX[k];
@@ -740,11 +871,21 @@
     story: {
       name: 'Full Escape Story',
       title: 'FULL STORY CAMPAIGN — CAMP 14 TO SOUTH KOREA',
-      desc: 'Camp 14 → DMZ Ambush → Tumen River → Yalu Express Train → Yunnan → Laos Jungle → Thailand → South Korea!',
+      desc: 'Camp 14 → DMZ → Tumen → Yalu Train → Beijing (Eat, Shop & Aim Range!) → Yunnan → Laos → Thailand → South Korea!',
       isWaterRiver: false,
       currentSpeed: 0,
       bulletSpeed: 7.4,
       fireInterval: 1.35,
+      color: [28, 56, 30],
+    },
+    beijing: {
+      name: 'Beijing Safe Hub (China)',
+      title: 'BEIJING HUTONG — EAT, BUY GUNS & PRACTICE AIM!',
+      desc: 'Safe Chinese city hub! Eat Roast Duck, Dumplings & Herbal Tea to boost stats, buy any firearm at the Beijing Armory, practice on live 3D shooting targets, then board the Express Train south to Yunnan!',
+      isWaterRiver: false,
+      currentSpeed: 0,
+      bulletSpeed: 7.0,
+      fireInterval: 1.5,
       color: [28, 56, 30],
     },
     laos: {
@@ -1661,16 +1802,115 @@
       }
     } else {
       // =====================================================================
-      // STAGE 2..5: STORY CAMPAIGN CHAPTERS & CROSSING MAPS
-      //   Story Mode: 1=DMZ, 2=Tumen, 3=Yalu+Train, 4=Laos Jungle -> Thailand
+      // STAGE 2..6: STORY CAMPAIGN CHAPTERS & CROSSING MAPS
+      //   Story Mode: 1=DMZ, 2=Tumen, 3=Yalu+Train, 4=Beijing Hub, 5=Laos -> Thailand
       // =====================================================================
       const isStory = selectedRiver === 'story';
       const mapKey = isStory
-        ? (stageIdx === 1 ? 'dmz' : stageIdx === 2 ? 'tumen' : stageIdx === 3 ? 'yalu' : 'laos')
+        ? (stageIdx === 1 ? 'dmz' : stageIdx === 2 ? 'tumen' : stageIdx === 3 ? 'yalu' : stageIdx === 4 ? 'beijing' : 'laos')
         : selectedRiver;
       const info = RIVER_INFO[mapKey] || RIVER_INFO.yalu;
 
-      if (mapKey === 'laos') {
+      if (mapKey === 'beijing') {
+        // ===================================================================
+        // PLAYABLE BEIJING HUB (CHINA): EAT FOOD STALLS, BUY GUNS & 3D AIM RANGE!
+        // ===================================================================
+        const wallRows = [
+          '222222222255552222222222',
+          '2......................2',
+          '2..777............777..2',
+          '2......................2',
+          '2......................2',
+          '2.777777......11111111.2',
+          '2.7....7......1......1.2',
+          '2.7...........1......1.2',
+          '2.7....7......1......1.2',
+          '2.777777......1......1.2',
+          '2.............1......1.2',
+          '2.............1........2',
+          '2.111111......11..1111.2',
+          '2.1....1...............2',
+          '2.1....................2',
+          '2.1....1...............2',
+          '2.111111...............2',
+          '2.............777777...2',
+          '2.............7....7...2',
+          '2.............7........2',
+          '2.............777777...2',
+          '2......................2',
+          '2......................2',
+          '222222222222222222222222',
+        ];
+        const parsedW = parseGrid(wallRows);
+        const floorGrid = Array.from({ length: 24 }, () => Array(24).fill(11)); // Beijing Hutong Stone Flagstones!
+        // Warm indoor wooden/carpet interiors for Noodle House, Gun Armory, Shooting Range & Tea Courtyard
+        paintRect(floorGrid, 3, 6, 6, 8, 2);     // Roast Duck & Noodle House
+        paintRect(floorGrid, 3, 13, 6, 15, 2);   // Beijing Gun Armory
+        paintRect(floorGrid, 15, 6, 20, 11, 2);  // Indoor Shooting Range
+        paintRect(floorGrid, 15, 18, 18, 19, 2); // Dumpling & Herbal Tea Courtyard
+        paintRect(floorGrid, 1, 1, 22, 3, 1);    // Beijing South Train Platform
+
+        return {
+          ...parsedW,
+          floorGrid,
+          wallTheme: 'china',
+          isSafeHub: true,
+          allowGunShop: true,
+          isRiverStage: false,
+          isDmzStage: false,
+          isTropical: true, // No snow — crisp golden Beijing sunshine & red lanterns!
+          noResetOnHit: true,
+          riverType: 'beijing',
+          riverInfo: info,
+          meta: {
+            badge: isStory ? 'CH 5/6 • BEIJING (CHINA)' : 'BEIJING HUB (CHINA)',
+            name: 'Beijing Hutong & Market',
+            date: 'Beijing, China',
+            desc: 'Welcome to Beijing! Eat at Chinese food stalls to boost HP/Stamina/Damage, buy ANY gun at the Beijing Armory [B], practice aim at the East Shooting Range (+$10/hit!), then board the North Train to Yunnan!',
+          },
+          landmark: { x: 12.0, y: 1.35, sprite: 'train', label: '🚂 BOARD SOUTH EXPRESS TRAIN TO YUNNAN!', color: '#ffe066', scale: 1.45 },
+          lanterns: [
+            { x: 8.5, y: 5.5 }, { x: 13.5, y: 5.5 }, { x: 8.5, y: 12.5 }, { x: 13.5, y: 12.5 },
+            { x: 8.5, y: 17.5 }, { x: 13.5, y: 17.5 }, { x: 9.5, y: 2.5 }, { x: 14.5, y: 2.5 },
+          ],
+          targets: [
+            // Static precision bullseye targets (far lane y=6.5)
+            { x: 15.8, y: 6.5, baseX: 15.8, moveAmp: 0, speed: 0, down: false, respawnTimer: 0 },
+            { x: 17.8, y: 6.5, baseX: 17.8, moveAmp: 0, speed: 0, down: false, respawnTimer: 0 },
+            { x: 19.8, y: 6.5, baseX: 19.8, moveAmp: 0, speed: 0, down: false, respawnTimer: 0 },
+            // Moving lateral aim-practice targets (mid lane y=8.5)!
+            { x: 16.5, y: 8.5, baseX: 17.5, moveAmp: 1.8, speed: 1.6, phase: 0, down: false, respawnTimer: 0 },
+            { x: 18.5, y: 9.6, baseX: 17.8, moveAmp: 2.1, speed: 2.2, phase: 2.1, down: false, respawnTimer: 0 },
+          ],
+          wanderers: spawnWanderers(parsedW.grid, parsedW.W, parsedW.H, 7, 3, 22),
+          spawn: { x: 11.5, y: 21.5, angle: -Math.PI / 2 },
+          exitPos: { x: 12.0, y: 1.2 },
+          tallGrass: [],
+          mines: [],
+          hideSpots: [],
+          watchtowers: [],
+          brokers: [{ x: 4.5, y: 14.2, name: 'Beijing Gun Dealer (Buy Any Gun!)' }],
+          npcs: [
+            { x: 4.5, y: 7.2, kind: 'eat_noodles', name: '🍜 Roast Duck & Noodle Chef', used: false, cost: 20 },
+            { x: 15.8, y: 18.8, kind: 'eat_dumplings', name: '🥟 Beijing Dumpling Cart', used: false, cost: 15 },
+            { x: 18.0, y: 18.8, kind: 'eat_tea', name: '🍵 Herbal Tea Master', used: false, cost: 25 },
+            { x: 15.5, y: 11.4, kind: 'range_ammo', name: '🎯 Range Master (FREE Ammo Refill!)', used: false, cost: 0 },
+            { x: 10.2, y: 19.8, kind: 'doctor', name: 'Beijing Clinic Doctor', used: false },
+          ],
+          crates: [
+            { x: 5.5, y: 15.2, opened: false, isSupply: false, loot: { money: 85, smoke: 2, text: 'Beijing Safehouse Stash: +$85 & 2 Smoke!' } },
+          ],
+          chests: [
+            { x: 3.8, y: 6.6, opened: false, loot: { money: 120, medkit: 1, text: '💰 BEIJING COURTYARD CHEST: +$120 & Medkit!' } },
+          ],
+          pickups: [
+            { x: 11.5, y: 16.0, kind: 'money', amount: 45 },
+          ],
+          hostages: [],
+          enemies: [],
+          gateOpen: true,
+        };
+      } else if (mapKey === 'laos') {
         // ===================================================================
         // CHAPTER 5 (NEW 3D MAP!): LAOS JUNGLE BORDER -> THAILAND (MEKONG)
         // ===================================================================
@@ -1713,7 +1953,9 @@
         paintRect(floorGrid, 17, 14, 22, 16, 9);
         paintRect(floorGrid, 9, 10, 14, 13, 9);
         paintRect(floorGrid, 1, 9, 22, 9, 9);
-        // Enterable Bamboo Stilt Huts (floorGrid = 2 indoors) + Laos Border Sandbag Trenches!
+        // Enterable Lao Bamboo Stilt Huts (floorGrid = 2 indoors) + Red-Ochre Laterite Roads (12) + Sandbag Trenches!
+        paintRect(floorGrid, 10, 14, 13, 22, 12);
+        paintRect(floorGrid, 5, 13, 18, 13, 12);
         paintRect(floorGrid, 4, 11, 5, 12, 2);
         paintRect(floorGrid, 18, 11, 19, 12, 2);
         paintRect(floorGrid, 2, 14, 21, 14, 10);
@@ -1727,6 +1969,7 @@
         return {
           ...parsedW,
           floorGrid,
+          wallTheme: 'laos',
           isRiverStage: true,
           isDmzStage: false,
           isTropical: true,
@@ -1736,10 +1979,10 @@
           riverStartY: 9.0,
           farShoreY: 4.5,
           meta: {
-            badge: 'CH 5/5 • LAOS → THAILAND',
-            name: 'Laos Jungle → Thailand Border',
-            date: 'Yunnan → Mekong',
-            desc: 'CHAPTER 5: You arrived in Yunnan! Navigate through Laos jungle patrols, cross the Mekong River bridges, and enter the Thailand Border Post to fly to South Korea!',
+            badge: 'CH 6/6 • LAOS → THAILAND',
+            name: 'Laos Village & Mekong → Thailand',
+            date: 'Yunnan → Laos → Thailand',
+            desc: 'CHAPTER 6: Arrived in Yunnan! Navigate Lao bamboo stilt houses, golden Wat temples, and Mekong trenches to enter the Thailand Border Post!',
           },
           landmark: { x: 12.0, y: 1.35, sprite: 'thai_gate', label: '🇹🇭 THAILAND BORDER POST — ENTER!', color: '#5ef2a5', scale: 1.4 },
           wanderers: spawnWanderers(parsedW.grid, parsedW.W, parsedW.H, 6, 14, 22),
@@ -2246,15 +2489,17 @@
         pitch: 0,
         hp: 100, maxHp: 100,
         stamina: 100, maxStamina: 100,
-        money: 30,
+        speedBoost: 1.0,
+        dmgBoost: 1.0,
+        money: selectedRiver === 'beijing' ? 240 : 30,
         medkits: 1,
         flashlight: false,
-        weaponIdx: 0,
-        holstered: true, // Press [Q] to holster (empty hands so guards don't tackle you!) or 1-= / Click to draw!
-        // 12 Weapons: ONLY Knife (0) & Smoke (11) unlocked at start! Guns 1..10 MUST be looted from killed guards!
-        unlocked: [true, false, false, false, false, false, false, false, false, false, false, true],
-        mag: [Infinity, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-        ammo: [Infinity, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
+        weaponIdx: selectedRiver === 'beijing' ? 1 : 0,
+        holstered: selectedRiver !== 'beijing', // Press [Q] for Fists (unarmed) or 1-= to draw!
+        // 12 Weapons: ONLY Knife (0) & Smoke (11) unlocked at start! (Beijing Free-Play starts with Makarov to practice!)
+        unlocked: [true, selectedRiver === 'beijing', false, false, false, false, false, false, false, false, false, true],
+        mag: [Infinity, selectedRiver === 'beijing' ? 8 : 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+        ammo: [Infinity, selectedRiver === 'beijing' ? 32 : 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2],
         attackCd: 0,
         inHideSpot: false,
         inTallGrass: false,
@@ -2276,7 +2521,7 @@
     };
 
     ui.feedLog.innerHTML = '';
-    loadStage(0);
+    loadStage(selectedRiver === 'beijing' ? 4 : 0);
     ui.titleScreen.classList.add('hidden');
     ui.endModal.classList.add('hidden');
     ui.pauseModal.classList.add('hidden');
@@ -2632,6 +2877,7 @@
       }
     };
     check(z.enemies, 'enemy');
+    check(z.targets, 'target', tg => !tg.down);
     check(z.wanderers, 'wanderer');
     check(z.npcs, 'npc');
     check(z.brokers, 'broker');
@@ -2659,12 +2905,25 @@
   function damageAnyTarget(hit, dmg, weaponId, specialMsg = null) {
     if (!hit) return;
     const { cat, obj } = hit;
+    const boostedDmg = Math.round(dmg * (state.player.dmgBoost || 1.0));
+    if (cat === 'target') {
+      obj.down = true;
+      obj.respawnTimer = 2.6;
+      state.rangeHits = (state.rangeHits || 0) + 1;
+      state.player.money += 10;
+      state.stats.moneyCollected += 10;
+      state.hitmarkerTimer = 0.16;
+      SFX.cash();
+      pushFeed(`🎯 BULLSEYE! +$10 Cash (Range Hits: ${state.rangeHits})`, '#5ef2a5');
+      updateHUD();
+      return;
+    }
     if (cat !== 'corpse' && cat !== 'ally') {
       state.lastShotTarget = { cat, obj };
     }
     if (cat === 'enemy') {
       if (obj.state === 'bribed') obj.state = 'alert';
-      damageEnemy(obj, dmg, specialMsg);
+      damageEnemy(obj, boostedDmg, specialMsg);
       return;
     }
     if (cat === 'corpse') {
@@ -2674,7 +2933,7 @@
     }
     // Damage & kill ANY civilian / wanderer / NPC / broker / hostage / ally anywhere!
     if (obj.hp === undefined) { obj.hp = cat === 'broker' ? 60 : 45; obj.maxHp = obj.hp; }
-    obj.hp -= dmg;
+    obj.hp -= boostedDmg;
     obj.hitFlash = 0.16;
     state.hitmarkerTimer = 0.14;
     SFX.hit();
@@ -3189,6 +3448,10 @@
       else if (n.kind === 'mechanic') consider(n.x, n.y, 'npc', n, `${n.name}: Armor & Fence Sabotage ($${n.cost})`);
       else if (n.kind === 'doctor') consider(n.x, n.y, 'npc', n, `${n.name}: Full Squad Heal + Free Medkit`);
       else if (n.kind === 'ferryman') consider(n.x, n.y, 'npc', n, `${n.name}: Launch 3-Smoke River Barrage ($${n.cost})`);
+      else if (n.kind === 'eat_noodles') consider(n.x, n.y, 'npc', n, `Eat Beijing Roast Duck & Noodles ($${n.cost} • +15 Max HP & Full Heal!)`);
+      else if (n.kind === 'eat_dumplings') consider(n.x, n.y, 'npc', n, `Eat Street Dumplings ($${n.cost} • +15 Max Stamina & +6% Speed!)`);
+      else if (n.kind === 'eat_tea') consider(n.x, n.y, 'npc', n, `Drink Beijing Herbal Tea ($${n.cost} • +12% Weapon Damage!)`);
+      else if (n.kind === 'range_ammo') consider(n.x, n.y, 'npc', n, `Refill ALL Gun Ammo FREE (Practice Range)`);
     }
     for (const e of z.enemies) {
       if (e.state !== 'bribed' && e.bribeCost > 0) {
@@ -3288,6 +3551,34 @@
         });
         SFX.smoke();
         pushFeed(`${n.name} launched 3 Smoke Clouds across the river — GO NOW!`, '#7ee8ff');
+      } else if (n.kind === 'eat_noodles') {
+        if (p.money < n.cost) { pushFeed(`Need $${n.cost} for Roast Duck & Noodles! Shoot targets at the East Range for +$10/hit!`, '#ff8c95'); return; }
+        p.money -= n.cost;
+        p.maxHp += 15; p.hp = p.maxHp;
+        SFX.heal();
+        showDialogue('BEIJING CHEF', '"Hot Roast Duck & Hand-Pulled Noodles! You feel MUCH stronger! (+15 Max HP & Full Heal!)"', '#ffd166');
+      } else if (n.kind === 'eat_dumplings') {
+        if (p.money < n.cost) { pushFeed(`Need $${n.cost} for Dumplings!`, '#ff8c95'); return; }
+        p.money -= n.cost;
+        p.maxStamina += 15; p.stamina = p.maxStamina;
+        p.speedBoost = Math.min(1.45, (p.speedBoost || 1.0) + 0.06);
+        SFX.heal();
+        showDialogue('DUMPLING VENDOR', '"Fresh steaming Jiaozi! Your energy & speed surged! (+15 Max Stamina & +6% Speed!)"', '#5ef2a5');
+      } else if (n.kind === 'eat_tea') {
+        if (p.money < n.cost) { pushFeed(`Need $${n.cost} for Herbal Tea!`, '#ff8c95'); return; }
+        p.money -= n.cost;
+        p.dmgBoost = Math.min(1.75, (p.dmgBoost || 1.0) + 0.12);
+        SFX.ally();
+        showDialogue('TEA MASTER', '"Ancient Beijing Ginseng Tea! Your aim & firepower feel razor sharp! (+12% Weapon Damage!)"', '#7ee8ff');
+      } else if (n.kind === 'range_ammo') {
+        for (let i = 1; i <= 10; i++) {
+          if (p.unlocked[i]) {
+            p.mag[i] = WEAPONS[i].magSize;
+            p.ammo[i] = Math.max(p.ammo[i], WEAPONS[i].dropAmmo * 2);
+          }
+        }
+        SFX.magIn();
+        showDialogue('RANGE MASTER', '"Magazines topped off for FREE! Shoot the moving bullseyes for +$10 each!"', '#5ef2a5');
       }
       updateHUD();
     } else if (target.kind === 'bribe') {
@@ -3427,18 +3718,34 @@
     return false;
   }
 
+  const BEIJING_GUN_SHOP = [
+    { id: 'gun_1', weaponId: 1, name: 'Makarov Pistol', desc: '9×18mm Sidearm + 16 rounds', cost: 45, icon: '🔫', type: 'buy_gun' },
+    { id: 'gun_2', weaponId: 2, name: 'Silenced Pistol', desc: 'Stealth Suppressed + 18 rounds', cost: 65, icon: '🤫', type: 'buy_gun' },
+    { id: 'gun_3', weaponId: 3, name: 'Desert Eagle .50', desc: 'Heavy Chrome Magnum + 14 rounds', cost: 95, icon: '🦅', type: 'buy_gun' },
+    { id: 'gun_4', weaponId: 4, name: 'PPSh-41 SMG', desc: 'Drum Rapid-Fire SMG + 70 rounds', cost: 100, icon: '🔥', type: 'buy_gun' },
+    { id: 'gun_5', weaponId: 5, name: 'Micro Uzi', desc: 'Ultra-Fast Compact SMG + 64 rounds', cost: 90, icon: '💨', type: 'buy_gun' },
+    { id: 'gun_6', weaponId: 6, name: 'AK-47 Rifle', desc: '7.62mm Assault Rifle + 60 rounds', cost: 125, icon: '⚡', type: 'buy_gun' },
+    { id: 'gun_7', weaponId: 7, name: 'Combat Shotgun', desc: '12ga Pump Buckshot + 12 shells', cost: 115, icon: '💥', type: 'buy_gun' },
+    { id: 'gun_8', weaponId: 8, name: 'RPK Machine Gun', desc: '55-Rd Heavy LMG + 110 rounds', cost: 160, icon: '🛡️', type: 'buy_gun' },
+    { id: 'gun_9', weaponId: 9, name: 'SVD Sniper', desc: '4× PSO-1 Scope Rifle + 15 rounds', cost: 170, icon: '🎯', type: 'buy_gun' },
+    { id: 'gun_10', weaponId: 10, name: 'Tactical Crossbow', desc: 'Silent Carbon Bolts + 10 bolts', cost: 135, icon: '🏹', type: 'buy_gun' },
+  ];
+
   function renderShop() {
     const p = state.player;
     ui.shopMoney.textContent = `$${p.money}`;
     ui.shopItems.innerHTML = '';
     const hasGun = hasAnyUnlockedGun();
-    for (const item of SHOP_CATALOG) {
+    const inBeijingGuns = !!(state.zone && state.zone.allowGunShop);
+    const catalog = inBeijingGuns ? [...BEIJING_GUN_SHOP, ...SHOP_CATALOG] : SHOP_CATALOG;
+    for (const item of catalog) {
       const card = document.createElement('div');
       card.className = 'shop-card';
       const fullSquad = item.type === 'ally' && state.allies.length >= 6;
       const noGunsYet = item.type === 'ammo_all' && !hasGun;
-      const disabled = p.money < item.cost || fullSquad || noGunsYet;
-      const btnText = fullSquad ? 'SQUAD FULL' : noGunsYet ? 'LOOT A GUN FIRST' : `$${item.cost}`;
+      const ownedGun = item.type === 'buy_gun' && p.unlocked[item.weaponId];
+      const disabled = p.money < item.cost || fullSquad || noGunsYet || ownedGun;
+      const btnText = ownedGun ? 'OWNED ✓' : fullSquad ? 'SQUAD FULL' : noGunsYet ? 'LOOT A GUN FIRST' : `$${item.cost}`;
       card.innerHTML = `
         <div class="shop-card-left">
           <div class="shop-icon">${item.icon}</div>
@@ -3459,9 +3766,23 @@
     if (p.money < item.cost) return;
     if (item.type === 'ally' && state.allies.length >= 6) return;
     if (item.type === 'ammo_all' && !hasAnyUnlockedGun()) return;
+    if (item.type === 'buy_gun' && p.unlocked[item.weaponId]) return;
     p.money -= item.cost;
 
-    if (item.type === 'ammo_all') {
+    if (item.type === 'buy_gun') {
+      const w = WEAPONS[item.weaponId];
+      p.unlocked[w.id] = true;
+      const initMag = w.magSize ? Math.min(w.magSize, w.dropAmmo) : 0;
+      p.mag[w.id] = initMag;
+      p.ammo[w.id] += Math.max(0, w.dropAmmo - initMag);
+      p.weaponIdx = w.id;
+      p.holstered = false;
+      state.reload = null;
+      state.equipAnim = 1.0;
+      state.stats.weaponsLooted++;
+      SFX.weaponGet();
+      pushFeed(`🔫 Bought ${w.name.toUpperCase()} at Beijing Armory! Test it at the East Range!`, '#5ef2a5');
+    } else if (item.type === 'ammo_all') {
       for (let i = 1; i <= 10; i++) {
         if (p.unlocked[i]) p.ammo[i] += WEAPONS[i].dropAmmo;
       }
@@ -3632,7 +3953,7 @@
     // Hide arcade crosshair when fully aiming down real iron sights or Sniper Scope!
     ui.crosshair.style.opacity = (1 - state.adsBlend * 0.92).toFixed(2);
 
-    let moveSpeed = sprinting ? 4.6 : 3.1;
+    let moveSpeed = (sprinting ? 4.6 : 3.1) * (p.speedBoost || 1.0);
     if (state.tackleStun > 0) moveSpeed *= 0.35;
     if (p.inWater) moveSpeed *= 0.72;
     else if (p.inTallGrass) moveSpeed *= 0.88;
@@ -3738,6 +4059,17 @@
     for (let i = state.smokes.length - 1; i >= 0; i--) {
       state.smokes[i].life -= dt;
       if (state.smokes[i].life <= 0) state.smokes.splice(i, 1);
+    }
+
+    // Update Beijing Aim-Practice Shooting Range Targets (moving & pop-up respawn!)
+    for (const tg of (z.targets || [])) {
+      if (tg.moveAmp > 0) {
+        tg.x = tg.baseX + Math.sin(state.time * tg.speed + (tg.phase || 0)) * tg.moveAmp;
+      }
+      if (tg.down) {
+        tg.respawnTimer -= dt;
+        if (tg.respawnTimer <= 0) { tg.down = false; SFX.click(); }
+      }
     }
 
     // -----------------------------------------------------------------------
@@ -4251,21 +4583,40 @@
           });
           return;
         } else if (state.stageIdx === 3) {
-          // Ch 4 Yalu River -> Rush into Express Train -> Cutscene 3: Train to Yunnan -> Ch 5 Laos->Thailand!
+          // Ch 4 Yalu River -> Rush into Express Train -> Cutscene 3A: Train to BEIJING!
           SFX.trainHorn();
-          startCutscene('yalu_train_yunnan', () => {
+          startCutscene('yalu_train_beijing', () => {
             p.hp = p.maxHp; p.stamina = p.maxStamina;
-            loadStage(4);
+            p.money += 80;
+            loadStage(4); // Chapter 5: Beijing Hub (Eat, Buy Guns & Practice Aim!)
+          });
+          return;
+        } else if (state.stageIdx === 4) {
+          // Ch 5 Beijing Hub -> Board South Express Train -> Cutscene 3B: Arrive in YUNNAN -> Ch 6 Laos->Thailand!
+          SFX.trainHorn();
+          startCutscene('beijing_to_yunnan', () => {
+            p.hp = p.maxHp; p.stamina = p.maxStamina;
+            loadStage(5); // Chapter 6: Laos Village & Mekong -> Thailand!
           });
           return;
         } else {
-          // Ch 5 Laos -> Entered Thailand! -> Cutscene 4: Sent to South Korea (Freedom Finale)!
+          // Ch 6 Laos -> Entered Thailand! -> Cutscene 4: Sent to South Korea (Freedom Finale)!
           SFX.ally();
           startCutscene('thailand_to_seoul', () => {
             endGame(true);
           });
           return;
         }
+      } else if (state.riverChoice === 'beijing') {
+        // Leaving Beijing Free-Play via the South Train continues straight into Yunnan -> Laos -> Thailand!
+        SFX.trainHorn();
+        state.riverChoice = 'story';
+        selectedRiver = 'story';
+        startCutscene('beijing_to_yunnan', () => {
+          p.hp = p.maxHp; p.stamina = p.maxStamina;
+          loadStage(5);
+        });
+        return;
       } else if (state.stageIdx === 0 && state.riverChoice !== 'village') {
         SFX.gate();
         p.hp = Math.min(p.maxHp, p.hp + 30);
@@ -4369,8 +4720,10 @@
           ? 'Perimeter Fence OPEN! Break out of Camp 14 North and run for THE DMZ!'
           : `Perimeter Fence OPEN! Escape Camp 14 North to ${RIVER_INFO[selectedRiver].name}`;
       }
+    } else if (z.isSafeHub) {
+      ui.objectiveText.textContent = '🏮 BEIJING HUB: Eat food stalls to upgrade stats, buy ANY gun [B], shoot East Range targets (+$10), or board North Train to Yunnan!';
     } else if (z.isTropical) {
-      ui.objectiveText.textContent = 'CH 5: Trek through Laos jungle patrols, cross the Mekong bridges & enter the THAILAND BORDER POST!';
+      ui.objectiveText.textContent = 'CH 6: Trek through Lao stilt villages & Mekong trenches to enter the THAILAND BORDER POST!';
     } else if (state.riverChoice === 'story' && state.stageIdx === 3) {
       ui.objectiveText.textContent = 'CH 4: Cross the Yalu River untouched & RUSH INTO THE WAITING EXPRESS TRAIN to Yunnan!';
     } else if (state.riverChoice === 'story' && state.stageIdx === 2) {
@@ -4569,6 +4922,20 @@
             g = lerp(20, 48, dayF) + mudNoise;
             b = lerp(16, 36, dayF) + mudNoise;
           }
+        } else if (cell === 11) {
+          // BEIJING HUTONG STONE COURTYARD FLAGSTONES!
+          const tileX = Math.floor(fx * 2.5), tileY = Math.floor(fy * 2.5);
+          const grout = ((fx * 2.5) % 1 < 0.07) || ((fy * 2.5) % 1 < 0.07) ? -22 : 0;
+          const tone = ((tileX + tileY) & 1) * 10;
+          r = lerp(52, 138, dayF) + tone + grout;
+          g = lerp(50, 132, dayF) + tone + grout;
+          b = lerp(54, 128, dayF) + tone + grout;
+        } else if (cell === 12) {
+          // LAOS RED-OCHRE LATERITE JUNGLE TRAIL!
+          const grit = ((Math.floor(fx * 5) ^ Math.floor(fy * 5)) & 1) * 12;
+          r = lerp(65, 168, dayF) + grit;
+          g = lerp(42, 112, dayF) + grit * 0.7;
+          b = lerp(28, 72, dayF) + grit * 0.5;
         } else if (cell === 1) {
           const grain = ((Math.floor(fx * 5) ^ Math.floor(fy * 5)) & 1) * 12;
           r = lerp(34, 138, dayF) + grain; g = lerp(40, 126, dayF) + grain; b = lerp(48, 108, dayF) + grain;
@@ -4741,8 +5108,17 @@
       const texX = clamp(Math.floor(wallX * TEX_SIZE), 0, TEX_SIZE - 1);
 
       let texKey = hit;
-      if (hit === 1) texKey = dayF > 0.35 ? '1_day' : '1_night';
-      else if (hit === 7) texKey = dayF > 0.35 ? '7_day' : '7_night';
+      if (z.wallTheme === 'china') {
+        if (hit === 1) texKey = 'china_house';
+        else if (hit === 2) texKey = 'china_wall';
+        else if (hit === 7) texKey = 'china_shop';
+      } else if (z.wallTheme === 'laos') {
+        if (hit === 1) texKey = 'laos_house';
+        else if (hit === 2 || hit === 7) texKey = 'laos_temple';
+      } else {
+        if (hit === 1) texKey = dayF > 0.35 ? '1_day' : '1_night';
+        else if (hit === 7) texKey = dayF > 0.35 ? '7_day' : '7_night';
+      }
       const tex = WALL_TEX[texKey] || WALL_TEX[2];
       ctx.drawImage(tex, texX, 0, 1, TEX_SIZE, col * stripW, drawTop, stripW, lineH);
 
@@ -4773,6 +5149,19 @@
         yOff: -0.08,
         label: z.landmark.label,
         labelColor: z.landmark.color || '#ffe066',
+      });
+    }
+    // Glowing Beijing Red Silk Lanterns & Live 3D Aim-Practice Shooting Targets!
+    for (const lt of (z.lanterns || [])) {
+      spriteList.push({ x: lt.x, y: lt.y, img: SPRITES.lantern, scale: 0.56, yOff: -0.28 });
+    }
+    for (const tg of (z.targets || [])) {
+      spriteList.push({
+        x: tg.x, y: tg.y,
+        img: tg.down ? SPRITES.target_down : SPRITES.target_up,
+        scale: 0.82, yOff: 0.14,
+        label: tg.down ? '🎯 +$10!' : '🎯 SHOOT',
+        labelColor: tg.down ? '#5ef2a5' : '#ff6b78',
       });
     }
     // Realistic Towering 3D Guard Watchtowers with Sweeping Searchlights!
@@ -4853,6 +5242,14 @@
         ? { coat: '#2e5d91', pants: '#223f63', hat: '#f5c542', hatStyle: 'hardhat', accent: '#f5c542' }
         : n.kind === 'doctor'
         ? { coat: '#e4ecf4', pants: '#2f6e6b', hat: '#ffffff', hatStyle: 'cap', accent: '#e63946' }
+        : n.kind === 'eat_noodles'
+        ? { coat: '#f2f5f8', pants: '#222830', hat: '#ffffff', hatStyle: 'hardhat', accent: '#d92638' }
+        : n.kind === 'eat_dumplings'
+        ? { coat: '#b8252e', pants: '#242933', hat: '#ffd166', hatStyle: 'straw', accent: '#ffd166' }
+        : n.kind === 'eat_tea'
+        ? { coat: '#2a5943', pants: '#1c2b24', hat: '#26211c', hatStyle: 'beanie', accent: '#ffd166' }
+        : n.kind === 'range_ammo'
+        ? { coat: '#3c4d3b', pants: '#212922', hat: '#263026', hatStyle: 'helmet', accent: '#5ef2a5' }
         : { coat: '#2c3d4f', pants: '#1f2833', hat: '#d4ae6a', hatStyle: 'straw', accent: '#548bb8' };
       spriteList.push({
         x: n.x, y: n.y, label: tag, labelColor: col,
@@ -6673,6 +7070,8 @@
         else if (f === 8) { miniCtx.fillStyle = '#17382e'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
         else if (f === 9) { miniCtx.fillStyle = '#1c3b23'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
         else if (f === 10) { miniCtx.fillStyle = '#403122'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
+        else if (f === 11) { miniCtx.fillStyle = '#49474a'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
+        else if (f === 12) { miniCtx.fillStyle = '#6e4a2d'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
 
         const c = z.grid[y][x];
         if (c === 0) continue;
@@ -6823,34 +7222,46 @@
         },
       ],
     },
-    yalu_train_yunnan: {
-      badge: 'CUTSCENE 3/4',
+    yalu_train_beijing: {
+      badge: 'CUTSCENE 3/5',
       slides: [
         {
           scene: 'yalu_board',
           loc: 'DANDONG RAILYARD • YALU RIVER',
           title: 'RUSH ONTO THE NIGHT EXPRESS!',
-          text: 'Steam blasts from steel wheels as the horn bellows! You sprint past the Yalu riverbank and leap through the open door of the moving night train before patrols can react!',
+          text: 'Steam blasts from steel wheels as the horn bellows! You sprint past the Yalu riverbank and leap through the open door of the moving night express bound for Beijing!',
           sfx: 'trainHorn',
         },
         {
           scene: 'china_express',
-          loc: 'ACROSS CHINA • 3,200 KM SOUTH',
-          title: 'RACING DEEP INTO SOUTHERN CHINA',
-          text: 'Hidden in the sleeper car, the express train thunders south for two days — past frozen northern plains, past Beijing, all the way down toward the warm mountains of Yunnan!',
-          sfx: 'click',
+          loc: 'NORTHERN CHINA • EXPRESS TO BEIJING',
+          title: 'ARRIVING IN BEIJING!',
+          text: 'Hours later, glowing red lanterns and crimson hutong walls rise out of the night — you step off in Beijing! Eat hot food to build your strength, buy any gun you need, and practice your aim before heading south to Yunnan!',
+          sfx: 'ally',
+        },
+      ],
+    },
+    beijing_to_yunnan: {
+      badge: 'CUTSCENE 4/5',
+      slides: [
+        {
+          scene: 'china_express',
+          loc: 'BEIJING SOUTH → YUNNAN • 2,600 KM',
+          title: 'SOUTH EXPRESS TO YUNNAN',
+          text: 'Fed, armed, and sharpened from the Beijing shooting range, you board the southbound express train thundering across China all the way down to Yunnan Province!',
+          sfx: 'trainHorn',
         },
         {
           scene: 'yunnan_arrive',
           loc: 'YUNNAN PROVINCE • SOUTHERN CHINA',
           title: 'ARRIVED IN YUNNAN!',
-          text: 'Golden sunrise breaks over the misty green hills of Yunnan! You step off the train with one final journey left: cross the Laos border jungle on foot and enter Thailand!',
+          text: 'Golden sunrise breaks over the misty green hills of Yunnan! You step off the train with one final journey left: cross Laos on foot past bamboo stilt villages and enter Thailand!',
           sfx: 'ally',
         },
       ],
     },
     thailand_to_seoul: {
-      badge: 'FINALE CUTSCENE 4/4',
+      badge: 'FINALE CUTSCENE 5/5',
       slides: [
         {
           scene: 'thai_welcome',
@@ -7232,12 +7643,14 @@
   function pickRiver(river) {
     selectedRiver = river;
     if (ui.routeStory) ui.routeStory.classList.toggle('selected', river === 'story');
+    if (ui.routeBeijing) ui.routeBeijing.classList.toggle('selected', river === 'beijing');
     ui.routeYalu.classList.toggle('selected', river === 'yalu');
     ui.routeTumen.classList.toggle('selected', river === 'tumen');
     ui.routeDmz.classList.toggle('selected', river === 'dmz');
     ui.routeVillage.classList.toggle('selected', river === 'village');
     const btnLabels = {
-      story: 'START FULL STORY CAMPAIGN (CAMP 14 → SOUTH KOREA)',
+      story: 'START FULL STORY CAMPAIGN (CAMP 14 → BEIJING → SOUTH KOREA)',
+      beijing: 'ENTER BEIJING HUB (EAT, BUY GUNS & AIM PRACTICE!)',
       yalu: 'START CAMP 14 ESCAPE (YALU ROUTE)',
       tumen: 'START CAMP 14 ESCAPE (TUMEN ROUTE)',
       dmz: 'START CAMP 14 ESCAPE (DMZ ROUTE)',
@@ -7248,6 +7661,10 @@
   if (ui.routeStory) {
     ui.routeStory.addEventListener('click', () => pickRiver('story'));
     ui.routeStory.addEventListener('dblclick', () => { pickRiver('story'); startNewGame(); });
+  }
+  if (ui.routeBeijing) {
+    ui.routeBeijing.addEventListener('click', () => pickRiver('beijing'));
+    ui.routeBeijing.addEventListener('dblclick', () => { pickRiver('beijing'); startNewGame(); });
   }
   ui.routeYalu.addEventListener('click', () => pickRiver('yalu'));
   ui.routeYalu.addEventListener('dblclick', () => { pickRiver('yalu'); startNewGame(); });

@@ -1497,7 +1497,13 @@ kbd {
   border-color: rgba(245, 185, 66, 0.55);
 }
 
-.route-card.route-story.selected {
+.route-card.route-beijing {
+  grid-column: 1 / -1;
+  background: linear-gradient(135deg, rgba(217, 38, 56, 0.16), rgba(245, 185, 66, 0.14));
+  border-color: rgba(230, 82, 74, 0.5);
+}
+
+.route-card.route-story.selected, .route-card.route-beijing.selected {
   border-color: #ffd166;
   box-shadow: 0 0 22px rgba(245, 185, 66, 0.35);
 }
