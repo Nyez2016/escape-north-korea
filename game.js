@@ -2813,11 +2813,42 @@
         const label = e.kind === 'dog' ? 'Patrol Hound neutralized' : 'Camp Snitch silenced';
         pushFeed(`${label} (+$${cashDrop})`, '#7ee8ff');
       }
-    } else if (state.isNightPhase) {
+      // Provoke nearby witness guards if you attack a guard in broad daylight (unless silent hidden takedown)!
+      const wasSilentKill = (specialMsg === 'SILENT TAKEDOWN!');
+      for (const other of state.zone.enemies) {
+        if (other.state === 'bribed') continue;
+        const dOther = dist(e.x, e.y, other.x, other.y);
+        if (dOther < (wasSilentKill ? 3.2 : 8.5) && hasLineOfSight(other.x, other.y, e.x, e.y, true)) {
+          other.provoked = true;
+          other.state = 'alert';
+          other.targetX = state.player.x;
+          other.targetY = state.player.y;
+          other.alertTimer = 12.0;
+        }
+      }
+    } else {
+      // Attacked guard IMMEDIATELY fights back — even during Daytime!
+      const wasCalm = !e.provoked && !state.isNightPhase;
+      e.provoked = true;
       e.state = 'alert';
       e.targetX = state.player.x;
       e.targetY = state.player.y;
-      e.alertTimer = 9.0;
+      e.alertTimer = 14.0;
+      if (wasCalm) {
+        SFX.alarm();
+        state.alarmTimer = Math.max(state.alarmTimer, 6.0);
+        pushFeed('⚠ GUARD PROVOKED! Guards are attacking you!', '#ff5a69');
+      }
+      for (const other of state.zone.enemies) {
+        if (other === e || other.state === 'bribed') continue;
+        if (dist(e.x, e.y, other.x, other.y) < 7.5 && hasLineOfSight(other.x, other.y, e.x, e.y, true)) {
+          other.provoked = true;
+          other.state = 'alert';
+          other.targetX = state.player.x;
+          other.targetY = state.player.y;
+          other.alertTimer = 12.0;
+        }
+      }
     }
   }
 
@@ -3313,7 +3344,7 @@
     }
 
     // -----------------------------------------------------------------------
-    // ENEMIES AI (STRICTLY NEVER SHOOT DURING DAYTIME!)
+    // ENEMIES AI (PEACEFUL IN DAYTIME UNLESS PROVOKED BY AN ATTACK!)
     // -----------------------------------------------------------------------
     let anySpotted = false;
     const isDaytime = !state.isNightPhase && !z.isTropical;
@@ -3324,7 +3355,7 @@
       const prevEx = e.x, prevEy = e.y;
       if (e.state === 'bribed') { e.isMoving = false; continue; }
 
-      if (isDaytime) {
+      if (isDaytime && !e.provoked) {
         e.aimTimer = 0;
         if (e.state === 'alert') e.state = 'patrol';
         if (e.waypoints && e.waypoints.length > 0) {
@@ -3427,7 +3458,7 @@
             moveWithCollision(e, Math.cos(desiredAng) * e.chaseSpeed * dt, Math.sin(desiredAng) * e.chaseSpeed * dt);
           }
         }
-        if (e.alertTimer <= 0 && !seesPlayer) { e.state = 'patrol'; e.aimTimer = 0; }
+        if (e.alertTimer <= 0 && !seesPlayer) { e.state = 'patrol'; e.aimTimer = 0; e.provoked = false; }
       } else if (e.state === 'suspicious') {
         e.alertTimer -= dt;
         const desiredAng = Math.atan2(e.targetY - e.y, e.targetX - e.x);
