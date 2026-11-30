@@ -593,6 +593,72 @@
       g.fillStyle = '#8c4b32'; g.fillRect(0, h - 8, w, 8);
     });
 
+    // 10: CAMP 14 INDOCTRINATION SCHOOLHOUSE WALL (Pale institutional brick, tall classroom windows & red banner!)
+    WALL_TEX[10] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      g.fillStyle = '#c8beaa'; g.fillRect(0, 0, w, h);
+      // Slate roof fascia + faded red school header banner
+      g.fillStyle = '#36414f'; g.fillRect(0, 0, w, 8);
+      g.fillStyle = '#99262d'; g.fillRect(4, 9, w - 8, 8);
+      g.fillStyle = '#f2d379'; g.fillRect(10, 12, w - 20, 2);
+      // Subtle brick courses
+      g.fillStyle = 'rgba(110, 96, 80, 0.16)';
+      for (let y = 20; y < 52; y += 8) g.fillRect(0, y, w, 1.5);
+      // Tall multi-pane schoolroom window
+      g.fillStyle = '#4a3a2d'; g.fillRect(12, 20, 40, 26);
+      g.fillStyle = '#7ea3bf';
+      g.fillRect(15, 23, 10, 9); g.fillRect(27, 23, 10, 9); g.fillRect(39, 23, 10, 9);
+      g.fillRect(15, 34, 10, 9); g.fillRect(27, 34, 10, 9); g.fillRect(39, 34, 10, 9);
+      // Concrete sill & dark wainscoting plinth
+      g.fillStyle = '#7a756b'; g.fillRect(10, 46, 44, 3);
+      g.fillStyle = '#5c554c'; g.fillRect(0, 52, w, 12);
+    });
+
+    // 11: INTERROGATION & TORTURE BLOCK WALL (Grim stained concrete, barred steel grate, iron shackles & warning stripe!)
+    WALL_TEX[11] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      g.fillStyle = '#4a4e54'; g.fillRect(0, 0, w, h);
+      // Heavy concrete block seams
+      g.strokeStyle = '#2b2e33'; g.lineWidth = 1.5;
+      for (let y = 0; y < h; y += 16) {
+        g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke();
+        const off = (y % 32 === 0) ? 0 : 16;
+        for (let x = off; x < w; x += 32) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 16); g.stroke(); }
+      }
+      // Dark crimson warning band
+      g.fillStyle = '#6e1920'; g.fillRect(0, 44, w, 6);
+      // Barred prison cell vent window
+      g.fillStyle = '#14171c'; g.fillRect(18, 12, 28, 16);
+      g.fillStyle = '#6a727d';
+      for (let bx = 21; bx <= 43; bx += 5) g.fillRect(bx, 12, 2, 16);
+      // Iron wall ring & hanging chain silhouette
+      g.strokeStyle = '#1d2026'; g.lineWidth = 2;
+      g.beginPath(); g.arc(10, 34, 3.5, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(10, 38); g.lineTo(10, 54); g.stroke();
+      g.beginPath(); g.arc(54, 34, 3.5, 0, Math.PI * 2); g.stroke();
+      g.beginPath(); g.moveTo(54, 38); g.lineTo(54, 54); g.stroke();
+      // Grim dark blood/rust smudge
+      g.fillStyle = 'rgba(92, 14, 18, 0.36)';
+      g.fillRect(24, 32, 12, 10); g.fillRect(28, 40, 4, 14);
+    });
+
+    // 12: PRISON LABOR FARM BARN WALL (Weathered red-brown wooden planks, X-braced timber & hayloft!)
+    WALL_TEX[12] = makeCanvas(TEX_SIZE, TEX_SIZE, (g, w, h) => {
+      g.fillStyle = '#6e3a28'; g.fillRect(0, 0, w, h);
+      // Vertical weathered barn planks
+      for (let x = 0; x < w; x += 8) {
+        g.fillStyle = (x & 8) ? 'rgba(0,0,0,0.12)' : 'rgba(255,220,180,0.06)';
+        g.fillRect(x, 0, 7, h);
+        g.fillStyle = '#3b1e14'; g.fillRect(x + 7, 0, 1, h);
+      }
+      // Dark timber roof trim & cross-braced barn framing
+      g.fillStyle = '#3d281a';
+      g.fillRect(0, 0, w, 7); g.fillRect(0, 56, w, 8);
+      g.fillRect(0, 0, 5, h); g.fillRect(w - 5, 0, 5, h);
+      // Hayloft shutter window with golden straw peek
+      g.fillStyle = '#291a11'; g.fillRect(20, 14, 24, 18);
+      g.fillStyle = '#cfa34e'; g.fillRect(22, 26, 20, 5);
+      g.strokeStyle = '#4a3220'; g.lineWidth = 2; g.strokeRect(20, 14, 24, 18);
+    });
+
     // GTA 6 NEXT-GEN PBR 128x128 WALL TEXTURE ENHANCER:
     // Automatically upscales every wall texture to 128x128 with realistic weathering,
     // rainwater grime streaks, micro-cracks, roofline shadow & ground-contact ambient occlusion!
@@ -869,6 +935,15 @@
       g.fillStyle = '#d92638'; g.fillRect(6, 24, 52, 4);
       g.strokeStyle = '#ffd166'; g.lineWidth = 1.8; g.strokeRect(6, 8, 52, 20);
     });
+    // District Signpost Billboard (Camp 14 School / Farm / Torture Block / Houses!)
+    SPRITES.district_sign = makeCanvas(64, 64, (g) => {
+      g.fillStyle = 'rgba(0,0,0,0.38)'; g.beginPath(); g.ellipse(32, 61, 14, 3.5, 0, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#42352a'; g.fillRect(29, 28, 6, 33);
+      g.fillStyle = '#252d38'; g.fillRect(8, 12, 48, 22);
+      g.strokeStyle = '#d9a441'; g.lineWidth = 2.5; g.strokeRect(8, 12, 48, 22);
+      g.fillStyle = '#e6eef8'; g.fillRect(14, 19, 36, 3); g.fillRect(18, 25, 28, 3);
+    });
+
     // Glowing Beijing Red Silk Lantern Sprite
     SPRITES.lantern = makeCanvas(64, 64, g => {
       const lg = g.createRadialGradient(32, 26, 4, 32, 26, 26);
@@ -1416,138 +1491,215 @@
       //   - dmz     -> Kaesong Garrison     (20x26 Long)    Oct 7, 2017
       // =====================================================================
       if (selectedRiver === 'village' || selectedRiver === 'story') {
-        // MAP 1A: KAECHON CAMP 14 — LARGE 28x28 COMPOUND — JAN 2, 2005
-        const wallRows = [
-          '2222222222225555222222222222',
-          '2..........................2',
-          '2..........................2',
-          '2222222222224444222222222222',
-          '2..........................2',
-          '2.111111............111111.2',
-          '2.1......................1.2',
-          '2.1....1............1....1.2',
-          '2.111111............111111.2',
-          '2..........................2',
-          '2..........................2',
-          '2.111111............111111.2',
-          '2.1....1.....33.....1....1.2',
-          '2.1....1............1....1.2',
-          '2.1....1............1....1.2',
-          '2.11..11............11..11.2',
-          '2..........................2',
-          '2..........................2',
-          '2.111111............111111.2',
-          '2.1....1............1....1.2',
-          '2.1......................1.2',
-          '2.1....1............1....1.2',
-          '2.111111............111111.2',
-          '2..........................2',
-          '2..........................2',
-          '2..........................2',
-          '2..........................2',
-          '2222222222222222222222222222',
-        ];
-        const parsedW = parseGrid(wallRows);
-        const floorGrid = Array.from({ length: 28 }, () => Array(28).fill(0));
-        paintRect(floorGrid, 12, 1, 15, 26, 1);
-        paintRect(floorGrid, 8, 19, 19, 21, 1);
-        paintRect(floorGrid, 9, 11, 11, 17, 9);
-        paintRect(floorGrid, 16, 11, 18, 17, 9);
-        paintRect(floorGrid, 9, 5, 11, 9, 9);
-        paintRect(floorGrid, 16, 5, 18, 9, 9);
-        // 6 Enterable Large Barracks (floorGrid = 2)
-        paintRect(floorGrid, 3, 19, 6, 21, 2);
-        paintRect(floorGrid, 21, 19, 24, 21, 2);
-        paintRect(floorGrid, 3, 12, 6, 14, 2);
-        paintRect(floorGrid, 21, 12, 24, 14, 2);
-        paintRect(floorGrid, 3, 6, 6, 7, 2);
-        paintRect(floorGrid, 21, 6, 24, 7, 2);
-        // Perimeter Guard Trenches (duckboard mud floor 10 + sandbag breastworks wall 8!)
-        paintRect(floorGrid, 4, 4, 23, 4, 10);
-        paintRect(floorGrid, 9, 10, 18, 10, 10);
-        paintRect(floorGrid, 9, 17, 18, 17, 10);
-        parsedW.grid[4][10] = 8; parsedW.grid[4][17] = 8;
-        parsedW.grid[9][11] = 8; parsedW.grid[9][16] = 8;
-        parsedW.grid[16][11] = 8; parsedW.grid[16][16] = 8;
+        // ===================================================================
+        // MAP 1A: HUGE 56×56 KAECHON CAMP 14 — 4 SEPARATED DISTRICTS!
+        //   NW: ⛓️ Interrogation & Torture Room Block
+        //   NE: 🏫 Camp 14 Indoctrination School
+        //   SW: 🌾 Huge Prison Labor Farm, Crop Fields & Barn
+        //   SE: 🏠 5 Separated Detainee Houses with Yards & Alleys
+        // ===================================================================
+        const W = 56, H = 56;
+        const grid = Array.from({ length: H }, () => Array(W).fill(0));
+        const floorGrid = Array.from({ length: H }, () => Array(W).fill(0));
+
+        // Outer electric perimeter fence (wall 2) + North Freedom Exit (wall 5) + Inner Gate Fence (y=6, wall 4)
+        for (let x = 0; x < W; x++) { grid[0][x] = 2; grid[H - 1][x] = 2; grid[6][x] = 2; }
+        for (let y = 0; y < H; y++) { grid[y][0] = 2; grid[y][W - 1] = 2; }
+        for (let x = 26; x <= 29; x++) { grid[0][x] = 5; grid[6][x] = 4; }
+
+        // Wide separating boulevards & district roads (floor 1)
+        paintRect(floorGrid, 25, 1, 30, 53, 1);  // Central N-S Boulevard (6 tiles wide!)
+        paintRect(floorGrid, 2, 25, 53, 29, 1);  // Central E-W Highway (5 tiles wide!)
+        paintRect(floorGrid, 2, 7, 53, 8, 1);    // North Perimeter Service Road
+        paintRect(floorGrid, 2, 19, 53, 20, 1);  // Upper Cross Road
+        paintRect(floorGrid, 2, 34, 53, 35, 1);  // Lower Cross Road
+        paintRect(floorGrid, 33, 34, 34, 53, 1); // Housing Village Main Street
+        paintRect(floorGrid, 42, 36, 44, 53, 1); // Housing Village Center Alley
+        paintRect(floorGrid, 34, 44, 53, 46, 1); // Housing Village Cross Alley
+        paintRect(floorGrid, 22, 34, 24, 53, 1); // Farm Delivery Lane
+        paintRect(floorGrid, 3, 43, 23, 44, 1);  // Farm Tractor Track
+
+        const makeRoom = (x1, y1, x2, y2, wallId, floorId, doors) => {
+          for (let x = x1; x <= x2; x++) { grid[y1][x] = wallId; grid[y2][x] = wallId; }
+          for (let y = y1; y <= y2; y++) { grid[y][x1] = wallId; grid[y][x2] = wallId; }
+          for (let y = y1 + 1; y < y2; y++) {
+            for (let x = x1 + 1; x < x2; x++) { grid[y][x] = 0; floorGrid[y][x] = floorId; }
+          }
+          for (const [dx, dy] of doors) { grid[dy][dx] = 0; floorGrid[dy][dx] = floorId; }
+        };
+
+        // 1. NW DISTRICT: ⛓️ INTERROGATION & TORTURE COMPOUND (wall 11, blood-stained concrete floor 14)
+        makeRoom(3, 9, 14, 18, 11, 14, [[8, 18], [9, 18], [14, 13], [14, 14]]);
+        // Internal Torture Chamber divider wall with wide open doorway (y=13..14)
+        for (let y = 10; y <= 17; y++) { if (y !== 13 && y !== 14) grid[y][8] = 11; }
+        // Separate Warden Interrogation Office across courtyard
+        makeRoom(17, 10, 22, 15, 11, 14, [[19, 15], [20, 15]]);
+
+        // 2. NE DISTRICT: 🏫 CAMP 14 INDOCTRINATION SCHOOL (wall 10, wood floor 2)
+        makeRoom(37, 9, 51, 17, 10, 2, [[43, 17], [44, 17], [37, 13], [37, 14]]);
+        // Internal classroom divider (leaves hallway y=14..16 open between West & East Classrooms!)
+        for (let y = 10; y <= 13; y++) grid[y][44] = 10;
+        // Paved schoolyard + separate Study Hall outbuilding
+        paintRect(floorGrid, 35, 18, 52, 19, 1);
+        makeRoom(36, 20, 42, 24, 10, 2, [[38, 20], [39, 20], [36, 22]]);
+
+        // 3. SW DISTRICT: 🌾 HUGE PRISON LABOR FARM, PLOWED CROP FIELDS & SEPARATE BARN/SHED
+        paintRect(floorGrid, 3, 36, 21, 42, 13); // Huge North Plowed Crop Field
+        paintRect(floorGrid, 3, 45, 12, 52, 13); // Huge South Plowed Crop Field
+        // Tall Grass crop cover strips inside the farm fields
+        paintRect(floorGrid, 4, 37, 8, 41, 9);
+        paintRect(floorGrid, 14, 37, 19, 41, 9);
+        paintRect(floorGrid, 4, 47, 10, 51, 9);
+        // Separate Wooden Farm Barn (wall 12) + Separate Tool Shed (wall 12)
+        makeRoom(14, 45, 21, 52, 12, 2, [[17, 45], [18, 45], [21, 48], [21, 49]]);
+        makeRoom(4, 30, 10, 34, 12, 2, [[6, 34], [7, 34]]);
+
+        // 4. SE DISTRICT: 🏠 5 COMPLETELY SEPARATED ENTERABLE DETAINEE HOUSES (wall 1, wood floor 2)
+        makeRoom(35, 47, 40, 52, 1, 2, [[37, 47], [38, 47]]);                // House 1: Informant House
+        makeRoom(46, 47, 52, 52, 1, 2, [[48, 47], [49, 47]]);                // House 2: East Family House
+        makeRoom(35, 38, 40, 43, 1, 2, [[37, 43], [38, 43], [40, 40]]);      // House 3: Camp Sickbay House
+        makeRoom(46, 38, 52, 43, 1, 2, [[48, 43], [49, 43], [46, 40]]);      // House 4: Mechanic's Workshop
+        makeRoom(41, 30, 47, 35, 1, 2, [[43, 35], [44, 35]]);                // House 5: North Detainee Dorm
+
+        // Central & Perimeter Tall Grass Hiding Fields (floor 9) + Sandbagged Military Trenches (floor 10, wall 8)
+        paintRect(floorGrid, 20, 21, 24, 24, 9);
+        paintRect(floorGrid, 31, 21, 34, 24, 9);
+        paintRect(floorGrid, 46, 21, 52, 24, 9);
+        paintRect(floorGrid, 3, 21, 10, 24, 9);
+        paintRect(floorGrid, 6, 4, 49, 4, 10);   // North Kill Zone Trench
+        paintRect(floorGrid, 18, 24, 37, 24, 10); // Central North Trench
+        paintRect(floorGrid, 18, 30, 37, 30, 10); // Central South Trench
+        for (const [sx, sy] of [[21, 4], [34, 4], [22, 24], [33, 24], [22, 30], [33, 30]]) grid[sy][sx] = 8;
+
+        // Scenic pines along outer open lawns
+        for (const [tx, ty] of [[2, 30], [2, 35], [53, 30], [53, 36], [53, 53], [2, 53], [24, 14], [32, 14]]) grid[ty][tx] = 3;
 
         return {
-          ...parsedW,
+          grid, W, H,
           floorGrid,
           isRiverStage: false,
           meta: {
-            badge: selectedRiver === 'story' ? 'CH 1/5 • CAMP 14' : 'CAMP 14 (28×28)',
+            badge: selectedRiver === 'story' ? 'CH 1/6 • CAMP 14 (HUGE 56×56)' : 'CAMP 14 (HUGE 56×56)',
             name: 'Kaechon Camp 14',
             date: 'Jan 2, 2005',
             desc: selectedRiver === 'story'
-              ? 'CHAPTER 1: Escape Camp 14! Scavenge barracks by day, survive the night curfew, claim guard weapons, and break out north toward the DMZ!'
-              : 'JAN 2, 2005 • Large 28×28 Compound — Search 6 enterable barracks, hide at night, and claim randomized weapons from guards!',
+              ? 'CHAPTER 1: Huge 56×56 Camp 14! Explore the separated School, Labor Farm, Torture Room, and Detainee Houses — gather supplies, survive night curfew, and break out north!'
+              : 'JAN 2, 2005 • Massive 56×56 Camp 14 Compound — Explore the School, Prison Labor Farm, Interrogation & Torture Room, and 5 Separated Detainee Houses!',
           },
-          spawn: { x: 14.0, y: 25.5, angle: -Math.PI / 2 },
-          exitPos: { x: 14.0, y: 1.2 },
+          mapLabels: [
+            { x: 11, y: 14, text: 'TORTURE', color: '#ff6b78' },
+            { x: 44, y: 14, text: 'SCHOOL', color: '#ffd166' },
+            { x: 11, y: 44, text: 'FARM', color: '#5ef2a5' },
+            { x: 44, y: 44, text: 'HOUSES', color: '#9ee8ff' },
+          ],
+          signs: [
+            { x: 11.5, y: 19.5, label: '⛓️ TORTURE ROOM & CELLBLOCK', color: '#ff5a69' },
+            { x: 35.5, y: 18.5, label: '🏫 CAMP 14 SCHOOL', color: '#ffd166' },
+            { x: 22.5, y: 42.5, label: '🌾 PRISON LABOR FARM', color: '#5ef2a5' },
+            { x: 33.5, y: 45.5, label: '🏠 DETAINEE HOUSES', color: '#9ee8ff' },
+            { x: 27.5, y: 7.5, label: '⚡ NORTH ELECTRIC FENCE', color: '#ff8c42' },
+          ],
+          spawn: { x: 28.0, y: 52.5, angle: -Math.PI / 2 },
+          exitPos: { x: 28.0, y: 1.2 },
           tallGrass: [
-            { x: 10.2, y: 16.2 }, { x: 10.5, y: 13.5 }, { x: 17.5, y: 16.2 }, { x: 17.2, y: 13.5 },
-            { x: 10.2, y: 7.5 }, { x: 17.5, y: 7.5 }, { x: 10.5, y: 24.5 }, { x: 17.5, y: 24.5 }
+            { x: 6.0, y: 39.0 }, { x: 16.5, y: 39.0 }, { x: 7.0, y: 49.0 },
+            { x: 22.0, y: 22.5 }, { x: 32.5, y: 22.5 }, { x: 49.0, y: 22.5 },
+            { x: 6.5, y: 22.5 }, { x: 23.0, y: 50.5 }, { x: 32.5, y: 50.5 },
+            { x: 15.0, y: 7.5 }, { x: 40.5, y: 7.5 },
           ],
           mines: [],
           hideSpots: [
-            { x: 4.8, y: 20.2, r: 1.7, name: 'Barrack A (Indoors)' },
-            { x: 22.8, y: 20.2, r: 1.7, name: 'Barrack B (Indoors)' },
-            { x: 4.8, y: 13.5, r: 1.7, name: 'Work Shed (Indoors)' },
-            { x: 22.8, y: 13.5, r: 1.7, name: 'Tool Dorm (Indoors)' },
-            { x: 4.8, y: 6.8, r: 1.6, name: 'North Cellblock (Indoors)' },
-            { x: 22.8, y: 6.8, r: 1.6, name: 'Guard Post (Indoors)' },
+            { x: 6.0, y: 14.0, r: 2.2, name: '⛓️ Torture Room (Indoors)' },
+            { x: 11.5, y: 14.0, r: 2.2, name: 'Interrogation Wing (Indoors)' },
+            { x: 19.5, y: 12.5, r: 1.8, name: 'Warden Office (Indoors)' },
+            { x: 40.5, y: 13.5, r: 2.6, name: '🏫 School West Classroom (Indoors)' },
+            { x: 47.5, y: 13.5, r: 2.6, name: '🏫 School East Classroom (Indoors)' },
+            { x: 39.0, y: 22.0, r: 1.8, name: '🏫 School Study Hall (Indoors)' },
+            { x: 17.5, y: 48.5, r: 2.6, name: '🌾 Farm Barn (Indoors)' },
+            { x: 7.0, y: 32.2, r: 1.8, name: '🌾 Farm Tool Shed (Indoors)' },
+            { x: 37.5, y: 49.5, r: 1.9, name: '🏠 Informant House (Indoors)' },
+            { x: 49.0, y: 49.5, r: 2.0, name: '🏠 East Family House (Indoors)' },
+            { x: 37.5, y: 40.5, r: 1.9, name: '🏠 Sickbay House (Indoors)' },
+            { x: 49.0, y: 40.5, r: 2.0, name: '🏠 Mechanic House (Indoors)' },
+            { x: 44.0, y: 32.5, r: 2.0, name: '🏠 North Detainee House (Indoors)' },
           ],
-          brokers: [{ x: 4.2, y: 20.2, name: 'Camp 14 Informant (Indoors)' }],
+          brokers: [
+            { x: 37.5, y: 50.0, name: 'Camp 14 Informant (Housing Village)' },
+          ],
           npcs: [
-            { x: 5.2, y: 13.8, kind: 'prisoner', name: 'Inmate Park', used: false, tip: 'Inmate Park whispers: "Hide inside any Barrack at night — take $40!"', rewardMoney: 40 },
-            { x: 22.2, y: 13.8, kind: 'mechanic', name: 'Camp Mechanic', used: false, cost: 40 },
-            { x: 5.5, y: 7.0, kind: 'doctor', name: 'Sickbay Nurse', used: false },
+            { x: 41.0, y: 14.8, kind: 'prisoner', name: 'Teacher Han (School)', used: false, tip: 'Teacher Han whispers: "Supplies are hidden in the School, Farm Barn, Torture Block & Houses — take $50!"', rewardMoney: 50 },
+            { x: 8.5, y: 32.5, kind: 'prisoner', name: 'Farm Worker Kim', used: false, tip: 'Worker Kim whispers: "Hide in the Farm Barn or Crop Rows during night curfew — take $45!"', rewardMoney: 45 },
+            { x: 49.5, y: 40.2, kind: 'mechanic', name: 'Camp Mechanic (Houses)', used: false, cost: 40 },
+            { x: 37.2, y: 40.2, kind: 'doctor', name: 'Sickbay Nurse (Houses)', used: false },
           ],
-          wanderers: spawnWanderers(parsedW.grid, parsedW.W, parsedW.H, 8, 5, 25),
+          wanderers: spawnWanderers(grid, W, H, 18, 9, 52),
           crates: [
-            { x: 23.2, y: 20.2, opened: false, isSupply: true, loot: { money: 55, smoke: 1, text: 'Barrack B Supply! (+$55 & Smoke)' } },
-            { x: 4.5, y: 12.8, opened: false, isSupply: true, loot: { money: 60, medkit: 1, text: 'Work Shed Supply! (+$60 & Medkit)' } },
-            { x: 23.2, y: 12.8, opened: false, isSupply: true, loot: { money: 65, smoke: 2, text: 'Tool Dorm Supply! (+$65 & 2 Smoke)' } },
-            { x: 4.5, y: 6.8, opened: false, isSupply: true, loot: { money: 80, medkit: 1, text: 'Cellblock Supply! (+$80 & Medkit)' } },
-            { x: 23.2, y: 6.8, opened: false, isSupply: true, loot: { money: 85, smoke: 2, text: 'Guard Post Supply! (+$85 & 2 Smoke)' } },
+            { x: 5.5, y: 16.5, opened: false, isSupply: true, loot: { money: 85, medkit: 1, smoke: 1, text: '⛓️ Torture Block Supply! (+$85, Medkit & Smoke)' } },
+            { x: 39.5, y: 11.5, opened: false, isSupply: true, loot: { money: 75, smoke: 2, text: '🏫 School Classroom Supply! (+$75 & 2 Smoke)' } },
+            { x: 16.0, y: 49.5, opened: false, isSupply: true, loot: { money: 70, medkit: 1, text: '🌾 Farm Barn Supply! (+$70 & Medkit)' } },
+            { x: 50.0, y: 50.0, opened: false, isSupply: true, loot: { money: 65, smoke: 2, text: '🏠 Family House Supply! (+$65 & 2 Smoke)' } },
+            { x: 38.8, y: 39.5, opened: false, isSupply: true, loot: { money: 70, medkit: 1, text: '🏠 Sickbay House Supply! (+$70 & Medkit)' } },
+            { x: 48.5, y: 15.2, opened: false, isSupply: true, loot: { money: 80, smoke: 2, text: '🏫 East Schoolroom Supply! (+$80 & 2 Smoke)' } },
           ],
           chests: [
-            { x: 3.6, y: 21.2, opened: false, loot: { money: 95, medkit: 1, smoke: 1, text: '💰 CHEST OPENED: +$95, Medkit & Smoke!' } },
-            { x: 23.8, y: 12.4, opened: false, loot: { money: 115, armor: 15, text: '💰 LOCKBOX CHEST: +$115 & +15 Armor!' } },
-            { x: 21.8, y: 7.4, opened: false, loot: { money: 130, ammoAll: true, smoke: 2, text: '💰 GUARD CHEST: +$130, Ammo & 2 Smoke!' } },
+            { x: 12.2, y: 11.2, opened: false, loot: { money: 140, ammoAll: true, smoke: 2, text: '💰 TORTURE ARMORY CHEST: +$140, Ammo & 2 Smoke!' } },
+            { x: 19.5, y: 11.8, opened: false, loot: { money: 110, armor: 15, text: '💰 WARDEN LOCKBOX: +$110 & +15 Armor!' } },
+            { x: 49.0, y: 11.2, opened: false, loot: { money: 125, medkit: 1, smoke: 2, text: '💰 SCHOOL VAULT CHEST: +$125, Medkit & 2 Smoke!' } },
+            { x: 5.5, y: 32.0, opened: false, loot: { money: 105, armor: 15, text: '💰 FARM SHED CHEST: +$105 & +15 Armor!' } },
+            { x: 39.0, y: 50.5, opened: false, loot: { money: 95, medkit: 1, smoke: 1, text: '💰 INFORMANT CHEST: +$95, Medkit & Smoke!' } },
+            { x: 45.5, y: 31.5, opened: false, loot: { money: 120, ammoAll: true, text: '💰 DORM LOCKBOX: +$120 & Full Ammo!' } },
           ],
           pickups: [
-            { x: 14.0, y: 22.0, kind: 'money', amount: 30 },
-            { x: 14.0, y: 16.5, kind: 'money', amount: 35 },
-            { x: 14.0, y: 9.5, kind: 'money', amount: 45 },
+            { x: 28.0, y: 45.0, kind: 'money', amount: 35 },
+            { x: 28.0, y: 32.0, kind: 'money', amount: 40 },
+            { x: 28.0, y: 17.0, kind: 'money', amount: 45 },
+            { x: 17.5, y: 47.0, kind: 'money', amount: 40 },
+            { x: 43.5, y: 18.5, kind: 'money', amount: 45 },
           ],
           hostages: [
-            { x: 22.2, y: 19.6, allyType: 'scout', name: 'Min-Jun', rescued: false },
-            { x: 4.2, y: 6.5, allyType: 'medic', name: 'Soo-Jin', rescued: false },
-            { x: 14.0, y: 10.2, allyType: 'fighter', name: 'Tae-Ho', rescued: false },
+            { x: 5.5, y: 11.5, allyType: 'fighter', name: 'Tae-Ho (Torture Room)', rescued: false },
+            { x: 19.5, y: 49.5, allyType: 'medic', name: 'Soo-Jin (Farm Barn)', rescued: false },
+            { x: 44.0, y: 32.2, allyType: 'scout', name: 'Min-Jun (Detainee House)', rescued: false },
           ],
           watchtowers: [
-            { x: 8.5, y: 4.5, baseAngle: Math.PI * 0.42, sweepArc: 0.9, sweepSpeed: 0.65, phase: 0, range: 11.5 },
-            { x: 19.5, y: 4.5, baseAngle: Math.PI * 0.58, sweepArc: 0.9, sweepSpeed: 0.72, phase: 2.1, range: 11.5 },
-            { x: 8.5, y: 18.2, baseAngle: Math.PI * 0.15, sweepArc: 0.85, sweepSpeed: 0.62, phase: 1.2, range: 10.5 },
-            { x: 19.5, y: 18.2, baseAngle: Math.PI * 0.85, sweepArc: 0.85, sweepSpeed: 0.68, phase: 3.4, range: 10.5 },
+            { x: 16.5, y: 4.0, baseAngle: Math.PI * 0.44, sweepArc: 0.95, sweepSpeed: 0.65, phase: 0, range: 13.0 },
+            { x: 39.5, y: 4.0, baseAngle: Math.PI * 0.56, sweepArc: 0.95, sweepSpeed: 0.72, phase: 2.1, range: 13.0 },
+            { x: 15.5, y: 20.5, baseAngle: Math.PI * 0.28, sweepArc: 0.9, sweepSpeed: 0.60, phase: 1.1, range: 11.5 },
+            { x: 34.0, y: 15.5, baseAngle: Math.PI * 0.72, sweepArc: 0.9, sweepSpeed: 0.66, phase: 2.8, range: 11.5 },
+            { x: 22.5, y: 31.5, baseAngle: Math.PI * 0.32, sweepArc: 0.9, sweepSpeed: 0.58, phase: 0.7, range: 11.0 },
+            { x: 33.5, y: 31.5, baseAngle: Math.PI * 0.68, sweepArc: 0.9, sweepSpeed: 0.64, phase: 3.3, range: 11.0 },
           ],
           enemies: [
-            makeEnemy(12.0, 20.5, 'patrol', [{ x: 9.0, y: 20.5 }, { x: 18.5, y: 20.5 }]),
-            makeEnemy(16.5, 22.8, 'patrol', [{ x: 9.5, y: 22.8 }, { x: 18.5, y: 22.8 }]),
-            makeEnemy(15.5, 17.5, 'snitch', [{ x: 11.0, y: 17.5 }, { x: 17.0, y: 17.5 }], { bribeCost: 35 }),
-            makeEnemy(11.5, 17.5, 'dog', [{ x: 9.5, y: 17.5 }, { x: 16.5, y: 17.5 }]),
-            makeEnemy(14.0, 15.0, 'patrol', [{ x: 10.0, y: 15.0 }, { x: 18.0, y: 15.0 }]),
-            makeEnemy(8.5, 13.5, 'patrol', [{ x: 8.5, y: 10.5 }, { x: 8.5, y: 16.5 }]),
-            makeEnemy(19.5, 13.5, 'heavy', [{ x: 19.5, y: 10.5 }, { x: 19.5, y: 16.5 }]),
-            makeEnemy(14.0, 10.5, 'officer', [{ x: 10.0, y: 10.5 }, { x: 18.0, y: 10.5 }], { bribeCost: 80 }),
-            makeEnemy(12.5, 8.2, 'dog', [{ x: 10.5, y: 8.2 }, { x: 17.5, y: 8.2 }]),
-            makeEnemy(16.0, 7.5, 'snitch', [{ x: 12.0, y: 7.5 }, { x: 18.0, y: 7.5 }], { bribeCost: 35 }),
-            makeEnemy(6.5, 4.5, 'patrol', [{ x: 3.5, y: 4.5 }, { x: 9.5, y: 4.5 }]),
-            makeEnemy(14.0, 4.5, 'officer', [{ x: 11.5, y: 4.5 }, { x: 16.5, y: 4.5 }], { bribeCost: 90 }),
-            makeEnemy(21.5, 4.5, 'heavy', [{ x: 18.5, y: 4.5 }, { x: 24.5, y: 4.5 }]),
-            makeEnemy(10.5, 2.2, 'sniper', [{ x: 7.5, y: 2.2 }, { x: 13.5, y: 2.2 }]),
-            makeEnemy(17.5, 2.2, 'sniper', [{ x: 14.5, y: 2.2 }, { x: 20.5, y: 2.2 }]),
+            // South Boulevard & Housing Village Patrols
+            makeEnemy(27.5, 44.5, 'patrol', [{ x: 25.5, y: 44.5 }, { x: 30.5, y: 44.5 }]),
+            makeEnemy(33.5, 48.0, 'patrol', [{ x: 33.5, y: 40.0 }, { x: 33.5, y: 52.0 }]),
+            makeEnemy(43.0, 45.0, 'snitch', [{ x: 36.0, y: 45.0 }, { x: 50.0, y: 45.0 }], { bribeCost: 35 }),
+            makeEnemy(43.0, 36.5, 'patrol', [{ x: 36.0, y: 36.5 }, { x: 50.0, y: 36.5 }]),
+            // SW Prison Labor Farm Patrols & Guard Hound
+            makeEnemy(12.5, 43.5, 'patrol', [{ x: 4.5, y: 43.5 }, { x: 22.0, y: 43.5 }]),
+            makeEnemy(12.0, 35.0, 'dog', [{ x: 5.0, y: 35.0 }, { x: 21.0, y: 35.0 }]),
+            makeEnemy(23.0, 46.0, 'officer', [{ x: 23.0, y: 37.0 }, { x: 23.0, y: 51.0 }], { bribeCost: 80 }),
+            makeEnemy(7.5, 40.0, 'snitch', [{ x: 4.0, y: 40.0 }, { x: 18.0, y: 40.0 }], { bribeCost: 35 }),
+            // Central Crossroads Highway Guards
+            makeEnemy(16.0, 27.0, 'patrol', [{ x: 6.0, y: 27.0 }, { x: 24.0, y: 27.0 }]),
+            makeEnemy(39.0, 27.0, 'patrol', [{ x: 31.0, y: 27.0 }, { x: 50.0, y: 27.0 }]),
+            makeEnemy(28.0, 27.0, 'officer', [{ x: 24.0, y: 27.0 }, { x: 32.0, y: 27.0 }], { bribeCost: 85 }),
+            makeEnemy(28.0, 32.5, 'dog', [{ x: 23.0, y: 32.5 }, { x: 32.0, y: 32.5 }]),
+            // NW Interrogation & Torture Block Guards (Heavy Security!)
+            makeEnemy(11.0, 14.0, 'heavy', [{ x: 9.5, y: 11.5 }, { x: 12.5, y: 16.5 }]),
+            makeEnemy(15.5, 14.0, 'officer', [{ x: 15.5, y: 10.5 }, { x: 15.5, y: 18.5 }], { bribeCost: 95 }),
+            makeEnemy(9.0, 20.0, 'patrol', [{ x: 4.0, y: 20.0 }, { x: 16.0, y: 20.0 }]),
+            makeEnemy(19.5, 17.5, 'dog', [{ x: 16.0, y: 17.5 }, { x: 23.5, y: 17.5 }]),
+            // NE Camp 14 School Patrols
+            makeEnemy(43.5, 18.5, 'patrol', [{ x: 36.5, y: 18.5 }, { x: 51.0, y: 18.5 }]),
+            makeEnemy(44.5, 22.0, 'snitch', [{ x: 43.5, y: 19.5 }, { x: 50.0, y: 23.5 }], { bribeCost: 35 }),
+            makeEnemy(35.0, 13.0, 'heavy', [{ x: 35.0, y: 9.5 }, { x: 35.0, y: 17.5 }]),
+            // North Perimeter Fence & Kill Zone Defenders
+            makeEnemy(14.0, 7.5, 'patrol', [{ x: 6.0, y: 7.5 }, { x: 22.0, y: 7.5 }]),
+            makeEnemy(42.0, 7.5, 'heavy', [{ x: 34.0, y: 7.5 }, { x: 50.0, y: 7.5 }]),
+            makeEnemy(28.0, 8.0, 'officer', [{ x: 24.5, y: 8.0 }, { x: 31.5, y: 8.0 }], { bribeCost: 95 }),
+            makeEnemy(22.0, 2.5, 'sniper', [{ x: 16.0, y: 2.5 }, { x: 26.0, y: 2.5 }]),
+            makeEnemy(34.0, 2.5, 'sniper', [{ x: 30.0, y: 2.5 }, { x: 40.0, y: 2.5 }]),
           ],
           gateOpen: false,
         };
@@ -4092,7 +4244,7 @@
 
     // Floor cell checks: Indoor House (2), Tall Grass (9), Military Trench (10), Deep River Water (6)
     const floorCell = floorAt(p.x, p.y);
-    p.inIndoors = (floorCell === 2);
+    p.inIndoors = (floorCell === 2 || floorCell === 14);
     p.inTrench = (floorCell === 10);
     p.inTallGrass = (floorCell === 9) || z.tallGrass.some(tg => dist(p.x, p.y, tg.x, tg.y) < 0.85);
     p.inHideSpot = p.inIndoors || p.inTallGrass || z.hideSpots.some(hs => dist(p.x, p.y, hs.x, hs.y) < hs.r);
@@ -5128,7 +5280,7 @@
     for (let y = startY; y < FLOOR_H; y++) {
       const pRow = y - horizonLow;
       const rowDist = posZ / pRow;
-      if (rowDist > 22) continue;
+      if (rowDist > 28) continue;
 
       const stepX = rowDist * (rayDirX1 - rayDirX0) / FLOOR_W;
       const stepY = rowDist * (rayDirY1 - rayDirY0) / FLOOR_W;
@@ -5203,6 +5355,27 @@
           r = lerp(65, 168, dayF) + grit;
           g = lerp(42, 112, dayF) + grit * 0.7;
           b = lerp(28, 72, dayF) + grit * 0.5;
+        } else if (cell === 13) {
+          // CAMP 14 PRISON LABOR FARM: PLOWED SOIL FURROWS + SPROUTING GREEN CROP ROWS!
+          const furrow = Math.sin(fy * Math.PI * 2.5);
+          const cropRow = furrow > 0.35;
+          const clod = ((Math.floor(fx * 6) ^ Math.floor(fy * 6)) & 1) * 9;
+          if (cropRow) {
+            r = lerp(26, 74, dayF) + clod;
+            g = lerp(52, 134, dayF) + clod;
+            b = lerp(22, 54, dayF) + clod * 0.5;
+          } else {
+            r = lerp(34, 86, dayF) + clod;
+            g = lerp(24, 62, dayF) + clod * 0.8;
+            b = lerp(16, 40, dayF) + clod * 0.5;
+          }
+        } else if (cell === 14) {
+          // CAMP 14 TORTURE ROOM FLOOR: GRIMY BLOOD-STAINED CONCRETE SLABS & FLOOR DRAINS!
+          const seam = ((fx * 2) % 1 < 0.07) || ((fy * 2) % 1 < 0.07) ? -16 : 0;
+          const stain = (Math.sin(fx * 3.1 + fy * 2.7) * Math.cos(fx * 2.3 - fy * 3.5)) > 0.48;
+          r = lerp(36, 78, dayF) + seam + (stain ? 38 : 0);
+          g = lerp(36, 76, dayF) + seam - (stain ? 22 : 0);
+          b = lerp(40, 82, dayF) + seam - (stain ? 24 : 0);
         } else if (cell === 1) {
           const grain = ((Math.floor(fx * 5) ^ Math.floor(fy * 5)) & 1) * 12;
           r = lerp(34, 138, dayF) + grain; g = lerp(40, 126, dayF) + grain; b = lerp(48, 108, dayF) + grain;
@@ -5404,7 +5577,7 @@
       else { stepY = 1; sideDistY = (mapY + 1.0 - p.y) * deltaDistY; }
 
       let hit = 0, side = 0, steps = 0;
-      while (hit === 0 && steps < 42) {
+      while (hit === 0 && steps < 72) {
         steps++;
         if (sideDistX < sideDistY) { sideDistX += deltaDistX; mapX += stepX; side = 0; }
         else { sideDistY += deltaDistY; mapY += stepY; side = 1; }
@@ -5482,7 +5655,10 @@
         labelColor: z.landmark.color || '#ffe066',
       });
     }
-    // Glowing Beijing Red Silk Lanterns & Live 3D Aim-Practice Shooting Targets!
+    // Glowing Beijing Red Silk Lanterns, District Signposts & Live 3D Aim-Practice Shooting Targets!
+    for (const sg of (z.signs || [])) {
+      spriteList.push({ x: sg.x, y: sg.y, img: SPRITES.district_sign, scale: 0.78, yOff: 0.14, label: sg.label, labelColor: sg.color || '#ffe066' });
+    }
     for (const lt of (z.lanterns || [])) {
       spriteList.push({ x: lt.x, y: lt.y, img: SPRITES.lantern, scale: 0.56, yOff: -0.28 });
     }
@@ -7578,14 +7754,32 @@
         else if (f === 10) { miniCtx.fillStyle = '#403122'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
         else if (f === 11) { miniCtx.fillStyle = '#49474a'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
         else if (f === 12) { miniCtx.fillStyle = '#6e4a2d'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
+        else if (f === 13) { miniCtx.fillStyle = '#2d4f22'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
+        else if (f === 14) { miniCtx.fillStyle = '#4a1f28'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
+        else if (f === 1) { miniCtx.fillStyle = '#26303d'; miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy)); }
 
         const c = z.grid[y][x];
         if (c === 0) continue;
         if (c === 5) miniCtx.fillStyle = '#3ddc84';
         else if (c === 4) miniCtx.fillStyle = '#ff4d5a';
         else if (c === 8) miniCtx.fillStyle = '#8f7b5e';
+        else if (c === 10) miniCtx.fillStyle = '#d4b87e';
+        else if (c === 11) miniCtx.fillStyle = '#99333e';
+        else if (c === 12) miniCtx.fillStyle = '#96563b';
         else miniCtx.fillStyle = '#5b6c82';
         miniCtx.fillRect(x * sx, y * sy, Math.ceil(sx), Math.ceil(sy));
+      }
+    }
+
+    // District Radar Labels (e.g. Camp 14 TORTURE / SCHOOL / FARM / HOUSES)
+    if (z.mapLabels) {
+      miniCtx.font = '800 8px Segoe UI, sans-serif';
+      miniCtx.textAlign = 'center';
+      for (const ml of z.mapLabels) {
+        miniCtx.fillStyle = 'rgba(0, 0, 0, 0.72)';
+        miniCtx.fillText(ml.text, ml.x * sx + 1, ml.y * sy + 1);
+        miniCtx.fillStyle = ml.color || '#ffffff';
+        miniCtx.fillText(ml.text, ml.x * sx, ml.y * sy);
       }
     }
 
