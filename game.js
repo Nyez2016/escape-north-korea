@@ -2221,6 +2221,9 @@
       equipAnim: 0,
       inspectAnim: 0, // RIVALS-style Weapon Inspect animation!
       reload: null,   // Active realistic multi-stage reload state { weaponIdx, timer, duration, stageSfx, shellLoaded, neededPump }
+      weaponSpotTimer: 0, // 0..5s timer when guards see you holding a weapon -> TACKLE!
+      tackleStun: 0,      // Brief recovery stun after being tackled by a guard
+      speech: null,       // Active NPC / Guard conversation dialogue banner { speaker, text, color, timer }
       sprintBlend: 0,
       adsBlend: 0,
       swayX: 0,
@@ -2241,6 +2244,7 @@
         medkits: 1,
         flashlight: false,
         weaponIdx: 0,
+        holstered: true, // Press [Q] to holster (empty hands so guards don't tackle you!) or 1-= / Click to draw!
         // 12 Weapons: ONLY Knife (0) & Smoke (11) unlocked at start! Guns 1..10 MUST be looted from killed guards!
         unlocked: [true, false, false, false, false, false, false, false, false, false, false, true],
         mag: [Infinity, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
@@ -2302,11 +2306,15 @@
       state.cycleTime = 18.0;
       state.isNightPhase = false;
       state.player.flashlight = false;
+      state.player.holstered = false;
     } else if (idx >= 1) {
       state.cycleTime = 60.0;
       state.isNightPhase = true;
       state.player.flashlight = true;
+      state.player.holstered = false;
     }
+    state.weaponSpotTimer = 0;
+    state.tackleStun = 0;
 
     state.allies.forEach((a, i) => {
       const ang = (i / Math.max(1, state.allies.length)) * Math.PI * 2;
@@ -2464,13 +2472,31 @@
       pushFeed(`Locked! Kill a guard carrying ${WEAPONS[idx].name} to loot it!`, '#ff8c95');
       return;
     }
-    if (state.player.weaponIdx !== idx) {
+    if (state.player.weaponIdx !== idx || state.player.holstered) {
       state.player.weaponIdx = idx;
+      state.player.holstered = false;
       state.reload = null;
       state.equipAnim = 1.0;
     }
     SFX.click();
     updateWeaponBar();
+  }
+
+  function toggleHolster() {
+    if (!state || !state.running || state.paused || state.shopOpen || state.cardsOpen) return;
+    const p = state.player;
+    p.holstered = !p.holstered;
+    state.reload = null;
+    state.equipAnim = 0.85;
+    SFX.click();
+    pushFeed(p.holstered ? 'Hands empty — weapon holstered [Q]' : `Drew ${WEAPONS[p.weaponIdx].name} ([Q] to holster)`, '#7ee8ff');
+    updateWeaponBar();
+  }
+
+  function showDialogue(speaker, text, color = '#ffe08a') {
+    if (!state) return;
+    state.speech = { speaker, text, color, timer: 4.5 };
+    pushFeed(`${speaker}: ${text}`, color);
   }
 
   function startReload(isAuto = false) {
@@ -2579,29 +2605,134 @@
     updateHUD();
   }
 
+  // Universal target finder: hit ANYONE anywhere (guards, bribed, wanderers, NPCs, brokers, hostages, allies, AND corpses!)
+  function findHitPersonOrCorpse(aimAng, maxRange, isMelee = false) {
+    const p = state.player, z = state.zone;
+    let best = null, bestD = maxRange;
+    const check = (list, cat, extraCond = null) => {
+      if (!list) return;
+      for (const obj of list) {
+        if (extraCond && !extraCond(obj)) continue;
+        const d = dist(p.x, p.y, obj.x, obj.y);
+        if (d >= bestD) continue;
+        const ang = Math.atan2(obj.y - p.y, obj.x - p.x);
+        const cone = isMelee ? 0.72 : Math.max(0.058, Math.atan2(0.48, d));
+        if (Math.abs(normAngle(ang - aimAng)) <= cone && hasLineOfSight(p.x, p.y, obj.x, obj.y, false)) {
+          bestD = d;
+          best = { cat, obj };
+        }
+      }
+    };
+    check(z.enemies, 'enemy');
+    check(z.wanderers, 'wanderer');
+    check(z.npcs, 'npc');
+    check(z.brokers, 'broker');
+    check(z.hostages, 'hostage', h => !h.rescued);
+    check(state.allies, 'ally');
+    if (!best) check(state.ragdolls, 'corpse');
+    return best;
+  }
+
+  function kickRagdoll(rg, weaponId) {
+    const p = state.player;
+    const ang = Math.atan2(rg.y - p.y, rg.x - p.x) + rand(-0.18, 0.18);
+    const force = weaponId === 7 ? 7.2 : (weaponId === 9 || weaponId === 3) ? 5.6 : weaponId === 0 ? 3.2 : 4.2;
+    rg.settled = false;
+    rg.vx = Math.cos(ang) * force;
+    rg.vy = Math.sin(ang) * force;
+    rg.vz = Math.max(rg.vz, weaponId === 7 ? 3.2 : 1.8);
+    rg.bodyRotV += rand(-7, 7);
+    rg.yawV = rand(-5, 5);
+    rg.armLV += rand(-10, 10); rg.armRV += rand(-10, 10);
+    rg.legLV += rand(-8, 8); rg.legRV += rand(-8, 8);
+    SFX.thud();
+  }
+
+  function damageAnyTarget(hit, dmg, weaponId, specialMsg = null) {
+    if (!hit) return;
+    const { cat, obj } = hit;
+    if (cat === 'enemy') {
+      if (obj.state === 'bribed') obj.state = 'alert';
+      damageEnemy(obj, dmg, specialMsg);
+      return;
+    }
+    if (cat === 'corpse') {
+      kickRagdoll(obj, weaponId);
+      state.hitmarkerTimer = 0.12;
+      return;
+    }
+    // Damage & kill ANY civilian / wanderer / NPC / broker / hostage / ally anywhere!
+    if (obj.hp === undefined) { obj.hp = cat === 'broker' ? 60 : 45; obj.maxHp = obj.hp; }
+    obj.hp -= dmg;
+    obj.hitFlash = 0.16;
+    state.hitmarkerTimer = 0.14;
+    SFX.hit();
+
+    // Nearby witnessing guards react immediately!
+    for (const g of state.zone.enemies) {
+      if (g.state === 'bribed') continue;
+      if (dist(g.x, g.y, obj.x, obj.y) < 9.5 && hasLineOfSight(g.x, g.y, obj.x, obj.y, true)) {
+        g.provoked = true;
+        g.state = 'alert';
+        g.targetX = state.player.x;
+        g.targetY = state.player.y;
+        g.alertTimer = 14.0;
+      }
+    }
+
+    if (obj.hp <= 0) {
+      const z = state.zone;
+      let coat = '#5c6873', hat = '#323a42', label = obj.name || obj.label || 'Civilian', cash = 25;
+      if (cat === 'wanderer') {
+        const i = z.wanderers.indexOf(obj); if (i !== -1) z.wanderers.splice(i, 1);
+        coat = '#4b5a6e'; hat = '#28303b'; cash = 20;
+      } else if (cat === 'npc') {
+        const i = z.npcs.indexOf(obj); if (i !== -1) z.npcs.splice(i, 1);
+        coat = obj.kind === 'doctor' ? '#e4ecf4' : obj.kind === 'mechanic' ? '#2e5d91' : '#636f7a';
+        hat = obj.kind === 'mechanic' ? '#f5c542' : '#3a424c';
+        cash = 35;
+      } else if (cat === 'broker') {
+        const i = z.brokers.indexOf(obj); if (i !== -1) z.brokers.splice(i, 1);
+        coat = '#6b4b32'; hat = '#261e18'; cash = 95;
+        z.pickups.push({ x: obj.x - 0.15, y: obj.y + 0.15, kind: 'money', amount: 50 });
+      } else if (cat === 'hostage') {
+        const i = z.hostages.indexOf(obj); if (i !== -1) z.hostages.splice(i, 1);
+        coat = '#6c7782'; hat = '#2c333b'; cash = 25;
+      } else if (cat === 'ally') {
+        const i = state.allies.indexOf(obj); if (i !== -1) state.allies.splice(i, 1);
+        coat = '#2b5580'; hat = '#223142'; cash = 40;
+        renderAllyPanel();
+      }
+      spawnRagdoll(obj, weaponId, { coat, hat });
+      z.pickups.push({ x: obj.x + 0.15, y: obj.y + 0.1, kind: 'money', amount: cash });
+      pushFeed(`☠ Eliminated ${label} (+$${cash}) — you can push their corpse!`, '#ff8c95');
+    } else if (cat === 'wanderer') {
+      // Wounded wanderer panics and runs away from you!
+      const away = Math.atan2(obj.y - state.player.y, obj.x - state.player.x);
+      obj.tx = clamp(obj.x + Math.cos(away) * 5, 1.5, state.zone.W - 1.5);
+      obj.ty = clamp(obj.y + Math.sin(away) * 5, 1.5, state.zone.H - 1.5);
+      obj.speed = 2.8;
+      obj.pauseTimer = 0;
+    }
+  }
+
   function performAttack() {
     const p = state.player;
     if (p.attackCd > 0) return;
+    if (p.holstered) {
+      p.holstered = false;
+      state.equipAnim = 0.55;
+    }
     const w = WEAPONS[p.weaponIdx];
 
     if (w.type === 'melee') {
       p.attackCd = w.cooldown;
       state.slashAnim = 1.0;
       SFX.knife();
-      let best = null, bestD = w.range;
-      for (const e of state.zone.enemies) {
-        if (e.state === 'bribed') continue;
-        const d = dist(p.x, p.y, e.x, e.y);
-        if (d < bestD) {
-          const ang = Math.atan2(e.y - p.y, e.x - p.x);
-          if (Math.abs(normAngle(ang - p.angle)) < 0.7 && hasLineOfSight(p.x, p.y, e.x, e.y, false)) {
-            bestD = d; best = e;
-          }
-        }
-      }
-      if (best) {
-        const stealth = best.state !== 'alert';
-        damageEnemy(best, stealth ? w.stealthDamage : w.damage, stealth ? 'SILENT TAKEDOWN!' : null);
+      const hit = findHitPersonOrCorpse(p.angle, w.range, true);
+      if (hit) {
+        const stealth = hit.cat === 'enemy' && hit.obj.state !== 'alert';
+        damageAnyTarget(hit, stealth ? w.stealthDamage : w.damage, 0, stealth ? 'SILENT TAKEDOWN!' : null);
       }
     } else if (w.type === 'gun' || w.type === 'shotgun') {
       // Emergency interrupt for shell-by-shell shotgun reload if at least 1 shell is loaded!
@@ -2663,22 +2794,9 @@
       for (let s = 0; s < shots; s++) {
         const spreadOff = w.type === 'shotgun' ? (s - 2) * 0.065 + rand(-0.02, 0.02) : 0;
         const aimAng = normAngle(p.angle + spreadOff);
-        let hitEnemy = null, hitDist = w.range;
-        for (const e of state.zone.enemies) {
-          if (e.state === 'bribed') continue;
-          const d = dist(p.x, p.y, e.x, e.y);
-          if (d < hitDist) {
-            const ang = Math.atan2(e.y - p.y, e.x - p.x);
-            const angularWidth = Math.atan2(0.48, d);
-            if (Math.abs(normAngle(ang - aimAng)) <= Math.max(0.055, angularWidth)) {
-              if (hasLineOfSight(p.x, p.y, e.x, e.y, false)) {
-                hitDist = d; hitEnemy = e;
-              }
-            }
-          }
-        }
-        if (hitEnemy) {
-          damageEnemy(hitEnemy, w.damage);
+        const hit = findHitPersonOrCorpse(aimAng, w.range, false);
+        if (hit) {
+          damageAnyTarget(hit, w.damage, w.id);
         } else {
           // Counterplay: shoot out Watchtower Searchlights & Snipers to disable them for 14s!
           for (const wt of (state.zone.watchtowers || [])) {
@@ -2734,19 +2852,19 @@
   // =========================================================================
   // ARTICULATED 3D RAGDOLL PHYSICS ENGINE (MULTI-LIMB TUMBLE + WALL/FLOOR BOUNCE)
   // =========================================================================
-  function spawnRagdoll(e, weaponId) {
+  function spawnRagdoll(e, weaponId, customPal = null) {
     const p = state.player;
     const pushAng = Math.atan2(e.y - p.y, e.x - p.x) + rand(-0.22, 0.22);
-    // Weapon-realistic knockback impulse! Shotgun, Deagle, LMG & Sniper launch guards dramatically!
+    // Weapon-realistic knockback impulse! Shotgun, Deagle, LMG & Sniper launch bodies dramatically!
     const force = weaponId === 7 ? 6.8 : (weaponId === 9 || weaponId === 3) ? 5.2 : (weaponId === 6 || weaponId === 8) ? 4.0 : weaponId === 0 ? 1.7 : 2.8;
     const upForce = weaponId === 7 ? 3.7 : (weaponId === 9 || weaponId === 3) ? 2.9 : weaponId === 0 ? 1.1 : 2.1;
 
-    const palette = e.kind === 'heavy' ? { coat: '#40262b', hat: '#21262e' }
+    const palette = customPal || (e.kind === 'heavy' ? { coat: '#40262b', hat: '#21262e' }
       : e.kind === 'officer' ? { coat: '#353e4a', hat: '#262d36' }
       : e.kind === 'sniper' ? { coat: '#243628', hat: '#1a291d' }
       : e.kind === 'snitch' ? { coat: '#544e46', hat: '#36322c' }
       : e.kind === 'dog' ? { coat: '#382c22', hat: '#241c15' }
-      : { coat: '#3c4d3b', hat: '#2c3a2b' };
+      : { coat: '#3c4d3b', hat: '#2c3a2b' });
 
     const c = document.createElement('canvas');
     c.width = 64; c.height = 64;
@@ -2847,7 +2965,28 @@
   }
 
   function updateRagdolls(dt) {
+    const p = state.player;
     for (const rg of state.ragdolls) {
+      if (rg.pushSfxCd > 0) rg.pushSfxCd = Math.max(0, rg.pushSfxCd - dt);
+
+      // INTERACTIVE CORPSE PUSHING: walk or sprint into any 3D corpse to shove & roll it around!
+      const dPlayer = dist(p.x, p.y, rg.x, rg.y);
+      if (dPlayer < 0.66 && dPlayer > 0.01) {
+        const pushAng = Math.atan2(rg.y - p.y, rg.x - p.x);
+        const sprinting = keys['ShiftLeft'] || keys['ShiftRight'];
+        const shoveSpd = sprinting ? 4.0 : 2.25;
+        rg.settled = false;
+        rg.vx = Math.cos(pushAng) * shoveSpd;
+        rg.vy = Math.sin(pushAng) * shoveSpd;
+        rg.vz = Math.max(rg.vz, sprinting ? 0.65 : 0.25);
+        rg.yawV = (rg.yawV || 0) + rand(-3.5, 3.5);
+        rg.armLV += rand(-6.5, 6.5);
+        rg.armRV += rand(-6.5, 6.5);
+        rg.legLV += rand(-5.0, 5.0);
+        rg.legRV += rand(-5.0, 5.0);
+        if (!rg.pushSfxCd) { SFX.thud(); rg.pushSfxCd = 0.28; }
+      }
+
       if (rg.settled) continue;
 
       // Move horizontally with real wall bounce!
@@ -3021,7 +3160,10 @@
     for (const h of z.hostages) if (!h.rescued) consider(h.x, h.y, 'hostage', h, `Rescue ${h.name} (${ALLY_PRESETS[h.allyType].role})`);
     for (const b of z.brokers) consider(b.x, b.y, 'broker', b, `Trade with ${b.name}`);
     for (const n of (z.npcs || [])) {
-      if (n.used) continue;
+      if (n.used) {
+        consider(n.x, n.y, 'talk_npc', n, `Talk to ${n.name}`);
+        continue;
+      }
       if (n.kind === 'prisoner') consider(n.x, n.y, 'npc', n, `Talk to ${n.name} (Intel & Cash)`);
       else if (n.kind === 'mechanic') consider(n.x, n.y, 'npc', n, `${n.name}: Armor & Fence Sabotage ($${n.cost})`);
       else if (n.kind === 'doctor') consider(n.x, n.y, 'npc', n, `${n.name}: Full Squad Heal + Free Medkit`);
@@ -3031,7 +3173,16 @@
       if (e.state !== 'bribed' && e.bribeCost > 0) {
         const who = e.kind === 'snitch' ? 'Snitch' : 'Officer';
         consider(e.x, e.y, 'bribe', e, `Bribe ${who} ($${e.bribeCost})`);
+      } else {
+        const gName = e.kind === 'dog' ? 'Guard Hound' : e.kind === 'heavy' ? 'Heavy Guard' : e.kind === 'sniper' ? 'Watch Sniper' : e.kind === 'officer' ? 'Officer' : 'Guard';
+        consider(e.x, e.y, 'talk_guard', e, `Talk to ${gName}`);
       }
+    }
+    for (const w of (z.wanderers || [])) {
+      consider(w.x, w.y, 'talk_wanderer', w, `Talk to ${w.label || 'Villager'}`);
+    }
+    for (const a of state.allies) {
+      consider(a.x, a.y, 'talk_ally', a, `Talk to ${a.name} (${a.role})`);
     }
     return best;
   }
@@ -3132,6 +3283,64 @@
         }
       }
       updateHUD();
+    } else if (target.kind === 'talk_wanderer') {
+      const w = target.obj;
+      w.angle = Math.atan2(p.y - w.y, p.x - w.x);
+      w.pauseTimer = 3.5;
+      const lines = [
+        '"Keep your weapon holstered [Q] in front of guards or they\'ll tackle you in 5 seconds!"',
+        '"I heard the night train on the Yalu side goes all the way down to Yunnan..."',
+        '"Check inside every barrack — people hide lockboxes and medkits under the beds."',
+        '"Don\'t try the DMZ without smoke... the watchtowers and trenches are brutal!"',
+        '"Please don\'t hurt me — I\'m just trying to survive another shift."',
+        '"If you knock out a watchtower spotlight with a rifle, it stays dark for 14 seconds!"',
+      ];
+      SFX.click();
+      showDialogue((w.label || 'VILLAGER').toUpperCase(), lines[Math.floor(Math.random() * lines.length)], '#9ee8ff');
+    } else if (target.kind === 'talk_npc') {
+      const n = target.obj;
+      const lines = {
+        prisoner: '"Good luck out there — stay inside trenches when the watchtower spotlights sweep!"',
+        mechanic: '"My work here is done. Keep your head down and watch your ammo!"',
+        doctor: '"Stay patched up — if you get tackled, press [H] for a medkit."',
+        ferryman: '"Run through the smoke while the wind holds — don\'t look back!"',
+      };
+      SFX.click();
+      showDialogue(n.name.toUpperCase(), lines[n.kind] || '"Stay safe out there."', '#7ee8ff');
+    } else if (target.kind === 'talk_guard') {
+      const e = target.obj;
+      if (e.state !== 'alert') e.angle = Math.atan2(p.y - e.y, p.x - e.x);
+      const holding = !p.holstered && p.weaponIdx !== 11;
+      if (e.kind === 'dog') {
+        SFX.bark();
+        showDialogue('GUARD HOUND', '"*Grrrr...* (The patrol hound sniffs your boots warily)"', '#f5b942');
+      } else if (e.state === 'bribed') {
+        SFX.click();
+        showDialogue('BRIBED OFFICER', '"You paid well. I didn\'t see a thing — move along."', '#5ef2a5');
+      } else if (holding) {
+        SFX.whistle();
+        showDialogue('GUARD', '"HEY! Put that weapon away [Q] RIGHT NOW or I\'m tackling you!"', '#ff5a69');
+      } else {
+        const gLines = [
+          '"Keep walking, prisoner. Don\'t even think about the north fence."',
+          '"Curfew hits every minute. Be inside a barrack before the siren blows."',
+          '"Watchtowers have eyes on every trench. Stay in line."',
+          '"Move along! No loitering near the supply crates!"',
+        ];
+        SFX.click();
+        showDialogue(e.kind === 'heavy' ? 'HEAVY GUARD' : e.kind === 'sniper' ? 'SNIPER' : 'GUARD', gLines[Math.floor(Math.random() * gLines.length)], '#ffd166');
+      }
+    } else if (target.kind === 'talk_ally') {
+      const a = target.obj;
+      a.angle = Math.atan2(p.y - a.y, p.x - a.x);
+      const aLines = {
+        fighter: '"I\'ve got your back! Point me at the guards and I\'ll lay down fire!"',
+        scout: '"Watchtower spotlights and mines marked — lead the way!"',
+        medic: '"Stay close to me and I\'ll keep patching your wounds!"',
+        sapper: '"DMZ landmines are nothing to me — I\'ll disarm every one we pass!"',
+      };
+      SFX.ally();
+      showDialogue(`${a.name.toUpperCase()} (${a.role})`, aLines[a.type] || '"Right behind you, boss!"', a.color || '#5ef2a5');
     }
   }
 
@@ -3279,6 +3488,16 @@
     if (state.equipAnim > 0) state.equipAnim = Math.max(0, state.equipAnim - dt * 4.8);
     if (state.inspectAnim > 0) state.inspectAnim = Math.max(0, state.inspectAnim - dt * 1.15);
     if (state.slashAnim > 0) state.slashAnim = Math.max(0, state.slashAnim - dt * 4.5);
+    if (state.tackleStun > 0) state.tackleStun = Math.max(0, state.tackleStun - dt);
+    if (state.speech) {
+      state.speech.timer -= dt;
+      if (state.speech.timer <= 0) state.speech = null;
+    }
+    for (const w of (z.wanderers || [])) if (w.hitFlash > 0) w.hitFlash -= dt;
+    for (const n of (z.npcs || [])) if (n.hitFlash > 0) n.hitFlash -= dt;
+    for (const b of (z.brokers || [])) if (b.hitFlash > 0) b.hitFlash -= dt;
+    for (const h of (z.hostages || [])) if (h.hitFlash > 0) h.hitFlash -= dt;
+    for (const a of state.allies) if (a.hitFlash > 0) a.hitFlash -= dt;
     updateReload(dt);
     state.swayX += (0 - state.swayX) * Math.min(1, dt * 10);
     state.swayY += (0 - state.swayY) * Math.min(1, dt * 10);
@@ -3380,14 +3599,15 @@
     if (sprinting) p.stamina = Math.max(0, p.stamina - (p.inWater ? 38 : 30) * dt);
     else p.stamina = Math.min(p.maxStamina, p.stamina + 22 * dt);
 
-    // Smooth sprint tilt & right-click ADS blend (disabled while reloading!)
-    const canAds = rightMouseDown && !sprinting && !state.reload && p.weaponIdx >= 1 && p.weaponIdx <= 10;
+    // Smooth sprint tilt & right-click ADS blend (disabled while reloading or holstered!)
+    const canAds = rightMouseDown && !sprinting && !state.reload && !p.holstered && p.weaponIdx >= 1 && p.weaponIdx <= 10;
     state.sprintBlend += ((sprinting ? 1 : 0) - state.sprintBlend) * Math.min(1, dt * 8);
     state.adsBlend += ((canAds ? 1 : 0) - state.adsBlend) * Math.min(1, dt * 11);
     // Hide arcade crosshair when fully aiming down real iron sights or Sniper Scope!
     ui.crosshair.style.opacity = (1 - state.adsBlend * 0.92).toFixed(2);
 
     let moveSpeed = sprinting ? 4.6 : 3.1;
+    if (state.tackleStun > 0) moveSpeed *= 0.35;
     if (p.inWater) moveSpeed *= 0.72;
     else if (p.inTallGrass) moveSpeed *= 0.88;
 
@@ -3495,21 +3715,62 @@
     }
 
     // -----------------------------------------------------------------------
-    // ENEMIES AI (PEACEFUL IN DAYTIME UNLESS PROVOKED BY AN ATTACK!)
+    // ENEMIES AI (PEACEFUL IN DAYTIME UNLESS PROVOKED OR YOU HOLD A WEAPON 5s!)
     // -----------------------------------------------------------------------
     let anySpotted = false;
     const isDaytime = !state.isNightPhase && !z.isTropical;
+    const holdingWeapon = !p.holstered && p.weaponIdx !== 11;
+    let weaponWatcher = null;
+    let weaponWatcherDist = 999;
 
     for (const e of z.enemies) {
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.muzzleTimer > 0) e.muzzleTimer -= dt;
+      if (e.tackleCd > 0) e.tackleCd -= dt;
       const prevEx = e.x, prevEy = e.y;
       if (e.state === 'bribed') { e.isMoving = false; continue; }
+
+      // Guard tackling charge (sprints directly at you to tackle you down!)
+      if (e.tackling) {
+        anySpotted = true;
+        const dT = dist(e.x, e.y, p.x, p.y);
+        const tAng = Math.atan2(p.y - e.y, p.x - e.x);
+        e.angle = normAngle(e.angle + normAngle(tAng - e.angle) * Math.min(1, dt * 10));
+        if (dT > 0.72) {
+          moveWithCollision(e, Math.cos(tAng) * 4.45 * dt, Math.sin(tAng) * 4.45 * dt);
+        } else if ((e.tackleCd || 0) <= 0) {
+          // TACKLED!! Slam player, knock weapon out of hands, brief recovery stun!
+          e.tackleCd = 2.8;
+          e.tackling = false;
+          state.tackleStun = 1.25;
+          state.pitchKick = -26;
+          p.holstered = true;
+          state.reload = null;
+          moveWithCollision(p, Math.cos(tAng) * 0.65, Math.sin(tAng) * 0.65);
+          SFX.thud();
+          damagePlayer(20);
+          showDialogue('GUARD', '"GET ON THE GROUND! WEAPON CONFISCATED!"', '#ff4d5a');
+          pushFeed('💥 TACKLED BY A GUARD! Weapon knocked away! (-20 HP)', '#ff4d5a');
+        }
+        const emdT = Math.hypot(e.x - prevEx, e.y - prevEy);
+        e.isMoving = emdT > 0.002;
+        if (e.isMoving) e.walkPhase = (e.walkPhase || 0) + emdT * 11.5;
+        continue;
+      }
 
       if (isDaytime && !e.provoked) {
         e.aimTimer = 0;
         if (e.state === 'alert') e.state = 'patrol';
-        if (e.waypoints && e.waypoints.length > 0) {
+        // Check if this calm daytime guard spots you openly holding a weapon!
+        if (holdingWeapon && e.kind !== 'dog' && e.kind !== 'snitch' && !p.inSmoke) {
+          const dW = dist(e.x, e.y, p.x, p.y);
+          const angW = Math.atan2(p.y - e.y, p.x - e.x);
+          if (dW < 10.5 && (Math.abs(normAngle(angW - e.angle)) < 0.95 || dW < 3.4) && hasLineOfSight(e.x, e.y, p.x, p.y, true)) {
+            if (dW < weaponWatcherDist) { weaponWatcherDist = dW; weaponWatcher = e; }
+            e.angle = normAngle(e.angle + normAngle(angW - e.angle) * Math.min(1, dt * 6));
+          }
+        }
+        if (e !== weaponWatcher && e.waypoints && e.waypoints.length > 0) {
           const wp = e.waypoints[e.wpIdx];
           if (dist(e.x, e.y, wp.x, wp.y) < 0.35) {
             e.wpIdx = (e.wpIdx + 1) % e.waypoints.length;
@@ -3641,6 +3902,30 @@
       const emd2 = Math.hypot(e.x - prevEx, e.y - prevEy);
       e.isMoving = emd2 > 0.002;
       if (e.isMoving) e.walkPhase = (e.walkPhase || 0) + emd2 * 9.5;
+    }
+
+    // 5-SECOND WEAPON SPOTTING -> GUARD TACKLE TRIGGER!
+    if (weaponWatcher && holdingWeapon) {
+      const prevSpot = state.weaponSpotTimer;
+      state.weaponSpotTimer = Math.min(5.0, state.weaponSpotTimer + dt);
+      if (prevSpot < 0.75 && state.weaponSpotTimer >= 0.75) {
+        SFX.whistle();
+        showDialogue('GUARD', '"HEY! Put that weapon away [Q] — you have 5 seconds!"', '#ff9f43');
+      }
+      if (state.weaponSpotTimer >= 5.0) {
+        state.weaponSpotTimer = 0;
+        weaponWatcher.tackling = true;
+        weaponWatcher.provoked = true;
+        weaponWatcher.state = 'alert';
+        weaponWatcher.targetX = p.x;
+        weaponWatcher.targetY = p.y;
+        weaponWatcher.alertTimer = 16.0;
+        SFX.alarm();
+        state.alarmTimer = Math.max(state.alarmTimer, 6.0);
+        showDialogue('GUARD', '"TIME\'S UP — TACKLE THEM!!"', '#ff4d5a');
+      }
+    } else {
+      state.weaponSpotTimer = Math.max(0, state.weaponSpotTimer - dt * 1.8);
     }
 
     // -----------------------------------------------------------------------
@@ -5405,10 +5690,67 @@
     const dayF = getDayFactor();
     const isDay = dayF > 0.35;
 
+    // -----------------------------------------------------------------------
+    // HOLSTERED (EMPTY HANDS) + 5s TACKLE WARNING & DIALOGUE OVERLAY
+    // -----------------------------------------------------------------------
+    function drawWeaponOverlays() {
+      const cx0 = W * 0.5, cy0 = H * 0.5;
+      // 5-second Guard Weapon-Spotted Tackle Countdown Bar!
+      if (state.weaponSpotTimer > 0.08) {
+        const frac = clamp(state.weaponSpotTimer / 5.0, 0, 1);
+        const rem = Math.max(0, 5.0 - state.weaponSpotTimer).toFixed(1);
+        const bw = 220, bh = 9, bx = cx0 - bw * 0.5, by = cy0 - 78;
+        ctx.save();
+        ctx.fillStyle = 'rgba(20, 8, 12, 0.86)';
+        ctx.fillRect(bx - 16, by - 24, bw + 32, 42);
+        ctx.strokeStyle = frac > 0.7 ? '#ff3b4e' : '#ff9f43';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(bx - 16, by - 24, bw + 32, 42);
+        ctx.fillStyle = frac > 0.7 ? '#ff6b78' : '#ffd166';
+        ctx.font = '900 11px Segoe UI, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText(`⚠ WEAPON SPOTTED! HOLSTER [Q] — TACKLE IN ${rem}s`, cx0, by - 8);
+        ctx.fillStyle = 'rgba(255,255,255,0.16)';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.fillStyle = frac > 0.7 ? '#ff3b4e' : '#ff9f43';
+        ctx.fillRect(bx, by, bw * frac, bh);
+        ctx.restore();
+      }
+      // Active NPC / Guard Conversation Dialogue Box!
+      if (state.speech) {
+        const sp = state.speech;
+        const alpha = clamp(sp.timer * 1.5, 0, 1);
+        const dw = Math.min(620, W - 60), dh = 58;
+        const dx = cx0 - dw * 0.5, dy = H - 156;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.fillStyle = 'rgba(8, 14, 24, 0.88)';
+        ctx.fillRect(dx, dy, dw, dh);
+        ctx.strokeStyle = sp.color || '#ffd166';
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(dx, dy, dw, dh);
+        ctx.fillStyle = sp.color || '#ffd166';
+        ctx.font = '900 11px Segoe UI, sans-serif';
+        ctx.textAlign = 'left';
+        ctx.fillText(`💬 ${sp.speaker}`, dx + 14, dy + 19);
+        ctx.fillStyle = '#eef5ff';
+        ctx.font = '600 13px Segoe UI, sans-serif';
+        ctx.fillText(sp.text, dx + 14, dy + 41, dw - 28);
+        ctx.restore();
+      }
+    }
+
+    if (p.holstered) {
+      renderShellsAndSmoke();
+      drawWeaponOverlays();
+      return;
+    }
+
     // Full 4x PSO-1 Sniper Scope when aiming SVD Sniper (slot 9)
     if (wi === 9 && ads > 0.78) {
       renderPSO1Scope(W, H, ads);
       renderShellsAndSmoke();
+      drawWeaponOverlays();
       return;
     }
 
@@ -6129,6 +6471,7 @@
       ctx.fillText(p.mag[wi] === 0 ? '[R] RELOAD EMPTY MAG' : `[R] RELOAD (${p.mag[wi]}/${wDef.magSize})`, cx, cy + 54);
       ctx.restore();
     }
+    drawWeaponOverlays();
   }
 
   function renderShellsAndSmoke() {
@@ -6881,6 +7224,7 @@
     else if (e.code === 'Minus') selectWeapon(10);
     else if (e.code === 'Equal') selectWeapon(11);
     else if (e.code === 'KeyR') { startReload(false); }
+    else if (e.code === 'KeyQ') { toggleHolster(); }
     else if (e.code === 'KeyE') performInteract();
     else if (e.code === 'KeyH') useMedkit();
     else if (e.code === 'KeyF') toggleFlashlight();
